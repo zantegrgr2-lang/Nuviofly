@@ -1,0 +1,6 @@
+{
+  "name": "Nuviofy",
+  "description": "Cinematic streaming hub for films, series, curated collections, and live TV with Media3 playback and Stremio/M3U add-on support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

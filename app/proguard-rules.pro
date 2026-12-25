@@ -1,0 +1,1 @@
+-keep class casa.nuviofy.tv.** { *; }

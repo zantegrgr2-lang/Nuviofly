@@ -1,0 +1,362 @@
+package casa.nuviofy.tv
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import casa.nuviofy.tv.data.UserRating
+import casa.nuviofy.tv.ui.NuviofyViewModel
+import casa.nuviofy.tv.ui.screens.CollectionDetailScreen
+import casa.nuviofy.tv.ui.screens.DetailScreen
+import casa.nuviofy.tv.ui.screens.DiscoverScreen
+import casa.nuviofy.tv.ui.screens.HomeScreen
+import casa.nuviofy.tv.ui.screens.LibraryScreen
+import casa.nuviofy.tv.ui.screens.LiveTvScreen
+import casa.nuviofy.tv.ui.screens.PlayerScreen
+import casa.nuviofy.tv.ui.screens.SearchScreen
+import casa.nuviofy.tv.ui.screens.SettingsScreen
+import casa.nuviofy.tv.ui.theme.IceSecondary
+import casa.nuviofy.tv.ui.theme.ObsidianBg
+import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
+import casa.nuviofy.tv.ui.theme.ObsidianSurface
+import casa.nuviofy.tv.ui.theme.TextMuted
+import casa.nuviofy.tv.ui.theme.TextPrimary
+import casa.nuviofy.tv.ui.theme.VioletContainer
+import casa.nuviofy.tv.ui.theme.VioletPrimary
+import casa.nuviofy.tv.ui.theme.NuviofyTheme
+import kotlinx.coroutines.delay
+import kotlinx.serialization.Serializable
+
+@Serializable data object HomeRoute
+@Serializable data object DiscoverRoute
+@Serializable data object LiveTvRoute
+@Serializable data object LibraryRoute
+@Serializable data object SettingsRoute
+@Serializable data object SearchRoute
+@Serializable data class DetailRoute(val mediaId: Int)
+@Serializable data class CollectionRoute(val collectionId: String)
+
+private data class TopDestination(
+    val route: Any,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String
+)
+
+private val topDestinations = listOf(
+    TopDestination(HomeRoute, "Home", Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
+    TopDestination(DiscoverRoute, "Discover", Icons.Filled.Explore, Icons.Outlined.Explore, "nav_discover"),
+    TopDestination(LiveTvRoute, "Live TV", Icons.Filled.LiveTv, Icons.Outlined.LiveTv, "nav_live_tv"),
+    TopDestination(LibraryRoute, "Library", Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder, "nav_library"),
+    TopDestination(SettingsRoute, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+        setContent {
+            NuviofyTheme {
+                NuviofyRoot()
+            }
+        }
+    }
+}
+
+@Composable
+private fun NuviofyRoot(vm: NuviofyViewModel = viewModel()) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val navController = rememberNavController()
+    val backStack by navController.currentBackStackEntryAsState()
+    val destination = backStack?.destination
+
+    val activePlayback = state.activePlayback
+    if (activePlayback != null) {
+        PlayerScreen(
+            target = activePlayback,
+            initialVolumePct = state.settings.volumeBoostPct,
+            downmixToStereo = state.settings.downmixToStereo,
+            reduceMotion = state.settings.reduceMotion,
+            onClose = { pos, dur -> vm.closePlayer(pos, dur) }
+        )
+        return
+    }
+
+    val showChrome = destination == null ||
+        topDestinations.any { destination.hasRoute(it.route::class) }
+
+    LaunchedEffect(state.statusBanner) {
+        if (state.statusBanner != null) {
+            delay(2800L)
+            vm.clearStatusBanner()
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ObsidianBg)
+    ) {
+        val useRail = maxWidth >= 600.dp
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (useRail && showChrome) {
+                NavigationRail(
+                    containerColor = ObsidianSurface,
+                    contentColor = TextPrimary
+                ) {
+                    topDestinations.forEach { dest ->
+                        val selected = destination?.hasRoute(dest.route::class) == true
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(dest.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                    contentDescription = dest.label
+                                )
+                            },
+                            label = { Text(dest.label) },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = VioletPrimary,
+                                selectedTextColor = VioletPrimary,
+                                indicatorColor = VioletContainer,
+                                unselectedIconColor = TextMuted,
+                                unselectedTextColor = TextMuted
+                            ),
+                            modifier = Modifier.testTag(dest.testTag)
+                        )
+                    }
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                NavHost(
+                    navController = navController,
+                    startDestination = HomeRoute,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    composable<HomeRoute> {
+                        HomeScreen(
+                            state = state,
+                            onOpenDetail = { id -> navController.navigate(DetailRoute(id)) },
+                            onToggleSave = { id -> vm.toggleSaved(id) },
+                            onOpenSearch = { navController.navigate(SearchRoute) },
+                            onOpenCollection = { col -> navController.navigate(CollectionRoute(col.id)) }
+                        )
+                    }
+                    composable<DiscoverRoute> {
+                        DiscoverScreen(
+                            state = state,
+                            onSave = { id -> vm.toggleSaved(id) },
+                            onSkip = { id -> vm.skipInDiscover(id) },
+                            onSeen = { id -> vm.markSeen(id) },
+                            onReset = { vm.resetDiscoverQueue() },
+                            onOpenDetail = { id -> navController.navigate(DetailRoute(id)) }
+                        )
+                    }
+                    composable<LiveTvRoute> {
+                        LiveTvScreen(
+                            state = state,
+                            onInstallAddon = { vm.installRecommendedOrCustomAddon(it) },
+                            onAddPlaylist = { name, url -> vm.addM3uPlaylist(name, url) },
+                            onRefresh = { vm.refreshAllLiveSources() },
+                            onSelectGroup = { vm.selectChannelGroup(it) },
+                            onOpenChannel = { vm.openLiveChannel(it) },
+                            onPickStream = { vm.playStreamCandidate(it) },
+                            onDismissStreamPicker = { vm.dismissStreamPicker() }
+                        )
+                    }
+                    composable<LibraryRoute> {
+                        LibraryScreen(
+                            state = state,
+                            onOpenDetail = { id -> navController.navigate(DetailRoute(id)) }
+                        )
+                    }
+                    composable<SettingsRoute> {
+                        SettingsScreen(
+                            state = state,
+                            onUpdateSettings = { vm.updateSettings(it) },
+                            onRemoveAddon = { vm.removeAddon(it) },
+                            onRemovePlaylist = { vm.removePlaylist(it) }
+                        )
+                    }
+                    composable<SearchRoute> {
+                        SearchScreen(
+                            state = state,
+                            onQueryChange = { vm.updateSearchQuery(it) },
+                            onTypeFilterChange = { vm.setSearchTypeFilter(it) },
+                            onBack = { navController.popBackStack() },
+                            onOpenDetail = { id -> navController.navigate(DetailRoute(id)) }
+                        )
+                    }
+                    composable<DetailRoute> { entry ->
+                        val route = entry.toRoute<DetailRoute>()
+                        val item = vm.getItem(route.mediaId)
+                        if (item != null) {
+                            DetailScreen(
+                                item = item,
+                                isSaved = item.id in state.savedIds,
+                                isSeen = item.id in state.seenIds,
+                                userRating = state.ratings[item.id] ?: UserRating.NONE,
+                                progress = state.watchProgress[item.id],
+                                onBack = { navController.popBackStack() },
+                                onToggleSave = { vm.toggleSaved(item.id) },
+                                onToggleSeen = { vm.markSeen(item.id) },
+                                onRate = { vm.setRating(item.id, it) },
+                                onPlayUrl = { url, ep -> vm.playMediaWithUrl(item, url, ep) }
+                            )
+                        }
+                    }
+                    composable<CollectionRoute> { entry ->
+                        val route = entry.toRoute<CollectionRoute>()
+                        val col = vm.getCollection(route.collectionId)
+                        if (col != null) {
+                            CollectionDetailScreen(
+                                collection = col,
+                                items = col.mediaIds.mapNotNull { vm.getItem(it) },
+                                onBack = { navController.popBackStack() },
+                                onOpenDetail = { id -> navController.navigate(DetailRoute(id)) }
+                            )
+                        }
+                    }
+                }
+
+                // Bottom navigation bar on compact screens
+                if (!useRail && showChrome) {
+                    NavigationBar(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding(),
+                        containerColor = ObsidianSurface.copy(alpha = 0.94f),
+                        contentColor = TextPrimary
+                    ) {
+                        topDestinations.forEach { dest ->
+                            val selected = destination?.hasRoute(dest.route::class) == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(dest.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.label
+                                    )
+                                },
+                                label = { Text(dest.label, maxLines = 1) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = VioletPrimary,
+                                    selectedTextColor = VioletPrimary,
+                                    indicatorColor = VioletContainer,
+                                    unselectedIconColor = TextMuted,
+                                    unselectedTextColor = TextMuted
+                                ),
+                                modifier = Modifier.testTag(dest.testTag)
+                            )
+                        }
+                    }
+                }
+
+                // Floating glass status pill
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = state.statusBanner != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 54.dp, start = 20.dp, end = 20.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = ObsidianSurface.copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, IceSecondary.copy(alpha = 0.55f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = state.statusBanner.orEmpty(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
