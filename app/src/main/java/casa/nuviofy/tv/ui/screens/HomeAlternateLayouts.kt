@@ -71,6 +71,7 @@ import casa.nuviofy.tv.ui.theme.CinemaGold
 import casa.nuviofy.tv.ui.theme.DiscoverRose
 import casa.nuviofy.tv.ui.theme.IceSecondary
 import casa.nuviofy.tv.ui.theme.LiveEmerald
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianCardHigh
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
@@ -94,6 +95,7 @@ fun EditorialHomeLayout(
     onOpenCollection: (MediaCollection) -> Unit,
     topBarSpacer: @Composable () -> Unit
 ) {
+    val str = LocalAppStrings.current
     val lead = state.heroItems.firstOrNull() ?: return
     val secondaryPair = state.heroItems.drop(1).take(2)
     val spotlightItems = state.catalog.sortedByDescending { it.compositeScore }.drop(3).take(12)
@@ -115,12 +117,12 @@ fun EditorialHomeLayout(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "THE CURATED ISSUE",
+                    text = if (str.isGreek) "ΕΠΙΜΕΛΗΜΕΝΗ ΕΚΔΟΣΗ" else "THE CURATED ISSUE",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = CinemaGold
                 )
                 Text(
-                    text = "Cinema & Series Dispatch",
+                    text = if (str.isGreek) "Σινεμά & Σειρές" else "Cinema & Series Dispatch",
                     style = MaterialTheme.typography.displayMedium,
                     color = TextPrimary
                 )
@@ -221,7 +223,7 @@ fun EditorialHomeLayout(
                             ) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Read & Watch", style = MaterialTheme.typography.labelLarge)
+                                Text(str.watch, style = MaterialTheme.typography.labelLarge)
                             }
                             IconButton(onClick = { onToggleSave(lead.id) }) {
                                 Icon(
@@ -298,7 +300,7 @@ fun EditorialHomeLayout(
         // Editorial Collections
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(title = "Dossiers & Collections", subtitle = "Curated thematic essays")
+                SectionHeader(title = str.curatedCollections, subtitle = str.curatedCollectionsSubtitle)
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -312,7 +314,10 @@ fun EditorialHomeLayout(
 
         // Numbered Index Notes
         item {
-            SectionHeader(title = "Critical Index", subtitle = "Annotated selections from the catalog")
+            SectionHeader(
+                title = if (str.isGreek) "Κριτική Επιλογή" else "Critical Index",
+                subtitle = if (str.isGreek) "Επιλεγμένοι τίτλοι από τον κατάλογο" else "Annotated selections from the catalog"
+            )
         }
 
         itemsIndexed(spotlightItems, key = { _, item -> "ed_${item.id}" }) { idx, item ->
@@ -383,6 +388,7 @@ fun PosterGridHomeLayout(
     onToggleSave: (Int) -> Unit,
     topBarSpacer: @Composable () -> Unit
 ) {
+    val str = LocalAppStrings.current
     val genres = remember(state.catalog) {
         listOf("All", "Films", "Series") +
             state.catalog.flatMap { it.genres }.distinct().sorted().take(6)
@@ -422,12 +428,12 @@ fun PosterGridHomeLayout(
                     ) {
                         Column {
                             Text(
-                                text = "Catalog Wall",
+                                text = if (str.isGreek) "Τοίχος Καταλόγου" else "Catalog Wall",
                                 style = MaterialTheme.typography.headlineLarge,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "${filtered.size} titles matching $selectedFilter",
+                                text = if (str.isGreek) "${filtered.size} τίτλοι" else "${filtered.size} titles matching $selectedFilter",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )
@@ -436,10 +442,16 @@ fun PosterGridHomeLayout(
 
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(genres) { filter ->
+                            val filterLabel = when (filter) {
+                                "All" -> str.all
+                                "Films" -> str.films
+                                "Series" -> str.series
+                                else -> filter
+                            }
                             FilterChip(
                                 selected = selectedFilter == filter,
                                 onClick = { selectedFilter = filter },
-                                label = { Text(filter) },
+                                label = { Text(filterLabel) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = IceSecondary,
                                     selectedLabelColor = ObsidianBg
@@ -518,7 +530,7 @@ fun PosterGridHomeLayout(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${if (item.isSeries) "Series" else "Film"} • ${item.year}",
+                                    text = "${if (item.isSeries) str.series else str.film} • ${item.year}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary
                                 )
@@ -543,6 +555,7 @@ fun CompactFeedHomeLayout(
     onOpenCollection: (MediaCollection) -> Unit,
     topBarSpacer: @Composable () -> Unit
 ) {
+    val str = LocalAppStrings.current
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -558,7 +571,7 @@ fun CompactFeedHomeLayout(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Resume quickly",
+                        text = str.continueWatching,
                         style = MaterialTheme.typography.titleMedium,
                         color = DiscoverRose,
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -641,8 +654,8 @@ fun CompactFeedHomeLayout(
 
         item {
             SectionHeader(
-                title = "All Releases Feed",
-                subtitle = "Rapid scan across ${state.catalog.size} films & series"
+                title = if (str.isGreek) "Όλες οι Κυκλοφορίες" else "All Releases Feed",
+                subtitle = if (str.isGreek) "${state.catalog.size} ταινίες & σειρές" else "Rapid scan across ${state.catalog.size} films & series"
             )
         }
 
@@ -740,6 +753,7 @@ fun TvShowcaseHomeLayout(
     onOpenCollection: (MediaCollection) -> Unit,
     topBarSpacer: @Composable () -> Unit
 ) {
+    val str = LocalAppStrings.current
     val spotlightList = state.heroItems
     var focusedIdx by remember { mutableIntStateOf(0) }
     val focusedItem = spotlightList.getOrElse(focusedIdx) { spotlightList.firstOrNull() } ?: return
@@ -824,7 +838,7 @@ fun TvShowcaseHomeLayout(
                                 ) {
                                     Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Play")
+                                    Text(str.play)
                                 }
                                 IconButton(onClick = { onToggleSave(focusedItem.id) }) {
                                     Icon(
@@ -890,7 +904,7 @@ fun TvShowcaseHomeLayout(
         val movieSpotlight = state.catalog.filter { it.type == MediaType.MOVIE }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeader(title = "Cinema Stage", subtitle = "Big-screen featured films")
+                SectionHeader(title = str.films, subtitle = "${movieSpotlight.size} ${str.filmsSubtitle}")
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -905,7 +919,7 @@ fun TvShowcaseHomeLayout(
         val seriesSpotlight = state.catalog.filter { it.type == MediaType.SERIES }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeader(title = "Binge-Worthy Series", subtitle = "Multi-episode seasons")
+                SectionHeader(title = str.series, subtitle = "${seriesSpotlight.size} ${str.seriesSubtitle}")
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -920,7 +934,7 @@ fun TvShowcaseHomeLayout(
         // Collections
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionHeader(title = "Spotlight Collections", subtitle = "Themed channels & directors")
+                SectionHeader(title = str.curatedCollections, subtitle = str.curatedCollectionsSubtitle)
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)

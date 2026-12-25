@@ -54,6 +54,7 @@ import casa.nuviofy.tv.ui.components.TechnicalBadge
 import casa.nuviofy.tv.ui.theme.DiscoverRose
 import casa.nuviofy.tv.ui.theme.IceSecondary
 import casa.nuviofy.tv.ui.theme.LiveEmerald
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
@@ -78,6 +79,7 @@ fun DiscoverScreen(
     onOpenDetail: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val str = LocalAppStrings.current
     val queue = state.discoverQueue
     val current = queue.firstOrNull()
 
@@ -97,13 +99,13 @@ fun DiscoverScreen(
         ) {
             Column {
                 Text(
-                    text = "Discover",
+                    text = str.discoverTitle,
                     style = MaterialTheme.typography.headlineLarge,
                     color = TextPrimary
                 )
                 Text(
-                    text = if (queue.isNotEmpty()) "${queue.size} picks tailored for you"
-                    else "You've explored every pick",
+                    text = if (queue.isNotEmpty()) str.discoverPicksFormat(queue.size)
+                    else str.discoverEmptySubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
@@ -149,12 +151,12 @@ fun DiscoverScreen(
                         modifier = Modifier.size(56.dp)
                     )
                     Text(
-                        text = "All caught up!",
+                        text = str.discoverAllCaughtUp,
                         style = MaterialTheme.typography.headlineMedium,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Reset the deck to explore skipped titles again or check your Library.",
+                        text = str.discoverAllCaughtUpBody,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                         textAlign = TextAlign.Center
@@ -167,7 +169,7 @@ fun DiscoverScreen(
                         ),
                         modifier = Modifier.testTag("discover_empty_reset_button")
                     ) {
-                        Text("Restart Discover")
+                        Text(str.discoverRestart)
                     }
                 }
             }
@@ -186,7 +188,7 @@ fun DiscoverScreen(
             ) { item ->
                 DiscoverCard(
                     item = item,
-                    reason = buildRecommendationReason(item, state),
+                    reason = buildRecommendationReason(item, state, str.isGreek),
                     onClick = { onOpenDetail(item.id) }
                 )
             }
@@ -200,7 +202,7 @@ fun DiscoverScreen(
             ) {
                 DiscoverActionButton(
                     icon = Icons.Filled.Close,
-                    label = "Skip",
+                    label = str.skip,
                     tint = TextSecondary,
                     containerColor = ObsidianSurfaceVariant,
                     size = 58.dp,
@@ -209,7 +211,7 @@ fun DiscoverScreen(
                 )
                 DiscoverActionButton(
                     icon = Icons.Filled.Visibility,
-                    label = "Seen",
+                    label = str.seen,
                     tint = LiveEmerald,
                     containerColor = LiveEmerald.copy(alpha = 0.16f),
                     size = 58.dp,
@@ -218,7 +220,7 @@ fun DiscoverScreen(
                 )
                 DiscoverActionButton(
                     icon = Icons.Filled.Favorite,
-                    label = "Save",
+                    label = str.save,
                     tint = Color.White,
                     containerColor = DiscoverRose,
                     size = 66.dp,
@@ -236,6 +238,7 @@ private fun DiscoverCard(
     reason: String,
     onClick: () -> Unit
 ) {
+    val str = LocalAppStrings.current
     Surface(
         modifier = Modifier
             .fillMaxSize()
@@ -304,7 +307,7 @@ private fun DiscoverCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${if (item.isSeries) "Series" else "Film"} • ${item.genres.joinToString(" · ")} • ${item.year}",
+                    text = "${if (item.isSeries) str.series else str.film} • ${item.genres.joinToString(" · ")} • ${item.year}",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -316,7 +319,7 @@ private fun DiscoverCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Tap card for cast, ratings & episodes",
+                    text = str.discoverTapHint,
                     style = MaterialTheme.typography.labelSmall,
                     color = TextMuted
                 )
@@ -365,9 +368,9 @@ private fun DiscoverActionButton(
     }
 }
 
-private fun buildRecommendationReason(item: MediaItem, state: NuviofyUiState): String = when {
-    item.compositeScore >= 82 -> "Top Rated Pick • ${item.compositeScore}/100"
-    item.year == "2026" || item.year == "2025" -> "New Release Spotlight"
-    state.ratings.isNotEmpty() -> "Matched to your ${item.genres.firstOrNull().orEmpty()} taste"
-    else -> "Critically acclaimed ${item.genres.firstOrNull().orEmpty()}"
+private fun buildRecommendationReason(item: MediaItem, state: NuviofyUiState, isGreek: Boolean): String = when {
+    item.compositeScore >= 82 -> if (isGreek) "Κορυφαία Επιλογή • ${item.compositeScore}/100" else "Top Rated Pick • ${item.compositeScore}/100"
+    item.year == "2026" || item.year == "2025" -> if (isGreek) "Νέα Κυκλοφορία" else "New Release Spotlight"
+    state.ratings.isNotEmpty() -> if (isGreek) "Ταιριάζει με το γούστο σας (${item.genres.firstOrNull().orEmpty()})" else "Matched to your ${item.genres.firstOrNull().orEmpty()} taste"
+    else -> if (isGreek) "Επιλογή κριτικών • ${item.genres.firstOrNull().orEmpty()}" else "Critically acclaimed ${item.genres.firstOrNull().orEmpty()}"
 }

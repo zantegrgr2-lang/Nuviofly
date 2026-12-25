@@ -39,6 +39,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -77,12 +78,15 @@ import casa.nuviofy.tv.ui.screens.PlayerScreen
 import casa.nuviofy.tv.ui.screens.SearchScreen
 import casa.nuviofy.tv.ui.screens.SettingsScreen
 import casa.nuviofy.tv.ui.screens.StremioMetaSheet
+import casa.nuviofy.tv.ui.theme.AppStrings
 import casa.nuviofy.tv.ui.theme.IceSecondary
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.NuviofyTheme
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
 import casa.nuviofy.tv.ui.theme.TextMuted
 import casa.nuviofy.tv.ui.theme.TextPrimary
+import casa.nuviofy.tv.ui.theme.stringsFor
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 
@@ -112,6 +116,15 @@ private val topDestinations = listOf(
     TopDestination(LibraryRoute, "Library", Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder, "nav_library"),
     TopDestination(SettingsRoute, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "nav_settings")
 )
+
+private fun TopDestination.localizedLabel(str: AppStrings): String = when (route) {
+    HomeRoute -> str.navHome
+    DiscoverRoute -> str.navDiscover
+    LiveTvRoute -> str.navLiveTv
+    LibraryRoute -> str.navLibrary
+    SettingsRoute -> str.navSettings
+    else -> label
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -145,10 +158,12 @@ private fun AppContent() {
     val state by vm.uiState.collectAsStateWithLifecycle()
 
     NuviofyTheme(accentColor = state.settings.accentColor) {
-        NuviofyRoot(
-            vm = vm,
-            state = state
-        )
+        CompositionLocalProvider(LocalAppStrings provides stringsFor(state.settings.appLanguage)) {
+            NuviofyRoot(
+                vm = vm,
+                state = state
+            )
+        }
     }
 }
 
@@ -157,6 +172,7 @@ private fun NuviofyRoot(
     vm: NuviofyViewModel,
     state: NuviofyUiState
 ) {
+    val str = LocalAppStrings.current
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
@@ -210,12 +226,13 @@ private fun NuviofyRoot(
                                 }
                             },
                             icon = {
+                                val label = dest.localizedLabel(str)
                                 Icon(
                                     imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                    contentDescription = dest.label
+                                    contentDescription = label
                                 )
                             },
-                            label = { Text(dest.label) },
+                            label = { Text(dest.localizedLabel(str)) },
                             colors = NavigationRailItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -422,10 +439,10 @@ private fun NuviofyRoot(
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label
+                                        contentDescription = dest.localizedLabel(str)
                                     )
                                 },
-                                label = { Text(dest.label, maxLines = 1) },
+                                label = { Text(dest.localizedLabel(str), maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = MaterialTheme.colorScheme.primary,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,

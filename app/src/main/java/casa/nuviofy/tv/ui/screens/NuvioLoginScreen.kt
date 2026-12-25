@@ -80,6 +80,7 @@ import casa.nuviofy.tv.ui.NuviofyUiState
 import casa.nuviofy.tv.ui.theme.ErrorCoral
 import casa.nuviofy.tv.ui.theme.IceSecondary
 import casa.nuviofy.tv.ui.theme.LiveEmerald
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
@@ -102,6 +103,7 @@ fun NuvioLoginScreen(
     onClearError: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val str = LocalAppStrings.current
     val uriHandler = LocalUriHandler.current
     val session = state.nuvioSession
     val authStatus = state.nuvioAuthStatus
@@ -157,12 +159,12 @@ fun NuvioLoginScreen(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Nuvio TV Login",
+                        text = if (str.isGreek) "Σύνδεση Nuvio TV" else "Nuvio TV Login",
                         style = MaterialTheme.typography.headlineMedium,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Sign in with Nuvio Account, TV Pairing, or Session Token",
+                        text = str.nuvioAccountOptional,
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
@@ -298,7 +300,7 @@ fun NuvioLoginScreen(
                                     )
                                 }
                                 Spacer(Modifier.width(6.dp))
-                                Text("Refresh", color = TextPrimary)
+                                Text(str.refresh, color = TextPrimary)
                             }
 
                             OutlinedButton(
@@ -318,7 +320,7 @@ fun NuvioLoginScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text("Sign Out")
+                                Text(str.signOut)
                             }
                         }
                     }
@@ -332,8 +334,8 @@ fun NuvioLoginScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val modes = listOf(
-                        Triple(0, "Email", Icons.Filled.Email to "nuvio_mode_email"),
-                        Triple(1, "TV Pairing", Icons.Filled.Tv to "nuvio_mode_tv_link"),
+                        Triple(0, if (str.isGreek) "Email" else "Email", Icons.Filled.Email to "nuvio_mode_email"),
+                        Triple(1, if (str.isGreek) "Σύζευξη TV" else "TV Pairing", Icons.Filled.Tv to "nuvio_mode_tv_link"),
                         Triple(2, "Token", Icons.Filled.Key to "nuvio_mode_token")
                     )
                     modes.forEach { (idx, label, iconAndTag) ->
@@ -498,7 +500,11 @@ fun NuvioLoginScreen(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = if (isCreateAccount) "Create Nuvio Account" else "Sign In to Nuvio TV",
+                                        text = if (isCreateAccount) {
+                                            if (str.isGreek) "Δημιουργία λογαριασμού" else "Create Nuvio Account"
+                                        } else {
+                                            str.nuvioSignInButton
+                                        },
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                     )
                                 }
@@ -520,12 +526,16 @@ fun NuvioLoginScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                text = "Pair Device via Nuvio TV Web",
+                                text = if (str.isGreek) "Σύζευξη συσκευής via Nuvio TV Web" else "Pair Device via Nuvio TV Web",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Generate a one-time Nuvio TV pairing code and approve it in your browser at nuvio.tv/tv-login without typing your password on a TV remote.",
+                                text = if (str.isGreek) {
+                                    "Δημιουργήστε έναν κωδικό σύζευξης TV και εγκρίνετέ τον στο nuvio.tv/tv-login χωρίς να πληκτρολογείτε κωδικό στην τηλεόραση."
+                                } else {
+                                    "Generate a one-time Nuvio TV pairing code and approve it in your browser at nuvio.tv/tv-login without typing your password on a TV remote."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -543,7 +553,7 @@ fun NuvioLoginScreen(
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
-                                            text = "PAIRING CODE",
+                                            text = if (str.isGreek) "ΚΩΔΙΚΟΣ ΣΥΖΕΥΞΗΣ" else "PAIRING CODE",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = IceSecondary
                                         )
@@ -567,7 +577,7 @@ fun NuvioLoginScreen(
                                                     color = IceSecondary
                                                 )
                                                 Text(
-                                                    text = "Waiting for confirmation at ${pairing.verifyUrl}…",
+                                                    text = if (str.isGreek) "Αναμονή επιβεβαίωσης στο ${pairing.verifyUrl}…" else "Waiting for confirmation at ${pairing.verifyUrl}…",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = TextSecondary
                                                 )
@@ -597,7 +607,7 @@ fun NuvioLoginScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Open Link")
+                                        Text(if (str.isGreek) "Άνοιγμα" else "Open Link")
                                     }
                                     OutlinedButton(
                                         onClick = onCancelTvPairing,
@@ -606,7 +616,7 @@ fun NuvioLoginScreen(
                                             .weight(1f)
                                             .height(48.dp)
                                     ) {
-                                        Text("Cancel", color = TextSecondary)
+                                        Text(str.cancel, color = TextSecondary)
                                     }
                                 }
                             } else {
@@ -630,11 +640,11 @@ fun NuvioLoginScreen(
                                             color = ObsidianBg
                                         )
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Requesting code…")
+                                        Text(if (str.isGreek) "Αίτημα κωδικού…" else "Requesting code…")
                                     } else {
                                         Icon(Icons.Filled.Tv, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Generate TV Pairing Code")
+                                        Text(if (str.isGreek) "Δημιουργία κωδικού TV" else "Generate TV Pairing Code")
                                     }
                                 }
 

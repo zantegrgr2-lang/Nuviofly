@@ -46,6 +46,7 @@ class UserPrefsStore(private val context: Context) {
         val AUDIO_LANG = stringPreferencesKey("audio_lang")
         val SUB_LANG = stringPreferencesKey("sub_lang")
         val SUB_SECONDARY_LANG = stringPreferencesKey("sub_secondary_lang")
+        val APP_LANGUAGE = intPreferencesKey("app_language")
         val INTERFACE_MODE = intPreferencesKey("interface_mode")
         val HOME_LAYOUT = intPreferencesKey("home_layout")
         val ACCENT_COLOR = intPreferencesKey("accent_color")
@@ -76,6 +77,8 @@ class UserPrefsStore(private val context: Context) {
         val layout = HomeLayout.entries.firstOrNull { it.code == layoutCode } ?: HomeLayout.CINEMATIC
         val accentCode = p[Keys.ACCENT_COLOR] ?: AccentColor.VIOLET.code
         val accent = AccentColor.entries.firstOrNull { it.code == accentCode } ?: AccentColor.VIOLET
+        val appLangCode = p[Keys.APP_LANGUAGE] ?: AppLanguage.AUTO.code
+        val appLang = AppLanguage.entries.firstOrNull { it.code == appLangCode } ?: AppLanguage.AUTO
 
         val nuvioSession = p[Keys.NUVIO_SESSION_JSON]?.let {
             runCatching { json.decodeFromString<NuvioSession>(it) }.getOrNull()
@@ -97,6 +100,7 @@ class UserPrefsStore(private val context: Context) {
                 preferredAudioLang = p[Keys.AUDIO_LANG] ?: "English",
                 preferredSubtitleLang = p[Keys.SUB_LANG] ?: "English",
                 secondarySubtitleLang = p[Keys.SUB_SECONDARY_LANG] ?: SubtitleLanguages.OFF,
+                appLanguage = appLang,
                 interfacePreference = mode,
                 homeLayout = layout,
                 accentColor = accent,
@@ -143,6 +147,7 @@ class UserPrefsStore(private val context: Context) {
             p[Keys.AUDIO_LANG] = settings.preferredAudioLang
             p[Keys.SUB_LANG] = settings.preferredSubtitleLang
             p[Keys.SUB_SECONDARY_LANG] = settings.secondarySubtitleLang
+            p[Keys.APP_LANGUAGE] = settings.appLanguage.code
             p[Keys.INTERFACE_MODE] = settings.interfacePreference.code
             p[Keys.HOME_LAYOUT] = settings.homeLayout.code
             p[Keys.ACCENT_COLOR] = settings.accentColor.code

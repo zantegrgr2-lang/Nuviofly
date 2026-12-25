@@ -12,6 +12,12 @@ enum class InterfacePreference(val code: Int, val label: String) {
     MOBILE(1, "Mobile")
 }
 
+enum class AppLanguage(val code: Int, val tag: String, val label: String) {
+    AUTO(0, "auto", "Auto"),
+    ENGLISH(1, "en", "English"),
+    GREEK(2, "el", "Ελληνικά")
+}
+
 enum class HomeLayout(val code: Int, val title: String, val subtitle: String) {
     CINEMATIC(0, "Cinematic", "Full-bleed hero carousel & horizontal shelves"),
     EDITORIAL(1, "Editorial", "Magazine lead, synopsis cards & director notes"),
@@ -141,7 +147,8 @@ data class PlaybackTarget(
     val subtitleLang: String? = null,
     val subtitles: List<StremioSubtitle> = emptyList(),
     val preferredSubtitleLang: String = "English",
-    val secondarySubtitleLang: String = SubtitleLanguages.OFF
+    val secondarySubtitleLang: String = SubtitleLanguages.OFF,
+    val preferredAudioLang: String = "English"
 )
 
 data class StremioResourceSpec(
@@ -273,6 +280,7 @@ data class AppSettings(
     val preferredAudioLang: String = "English",
     val preferredSubtitleLang: String = "English",
     val secondarySubtitleLang: String = SubtitleLanguages.OFF,
+    val appLanguage: AppLanguage = AppLanguage.AUTO,
     val interfacePreference: InterfacePreference = InterfacePreference.AUTO,
     val homeLayout: HomeLayout = HomeLayout.CINEMATIC,
     val accentColor: AccentColor = AccentColor.VIOLET,

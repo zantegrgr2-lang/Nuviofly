@@ -64,6 +64,7 @@ import casa.nuviofy.tv.ui.components.PlasmaLoader
 import casa.nuviofy.tv.ui.theme.ErrorCoral
 import casa.nuviofy.tv.ui.theme.IceSecondary
 import casa.nuviofy.tv.ui.theme.LiveEmerald
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
@@ -87,6 +88,7 @@ fun LiveTvScreen(
     onOpenAddons: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val str = LocalAppStrings.current
     val uriHandler = LocalUriHandler.current
     var showAddDialog by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
@@ -121,16 +123,16 @@ fun LiveTvScreen(
                                 .background(LiveEmerald)
                         )
                         Text(
-                            text = "Live TV Guide",
+                            text = str.liveTvTitle,
                             style = MaterialTheme.typography.headlineLarge,
                             color = TextPrimary
                         )
                     }
                     Text(
                         text = if (state.liveChannels.isNotEmpty()) {
-                            "${state.liveChannels.size} channels loaded"
+                            str.channelsLoadedFormat(state.liveChannels.size)
                         } else {
-                            "Connect a public add-on or M3U playlist"
+                            str.connectAddonOrM3u
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
@@ -207,7 +209,7 @@ fun LiveTvScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Recommended channel add-ons",
+                        text = str.recommendedChannelAddons,
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -244,7 +246,7 @@ fun LiveTvScreen(
                         PlasmaLoader(size = 56.dp, reducedMotion = state.settings.reduceMotion)
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "Fetching live channels…",
+                            text = str.fetchingLiveChannels,
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -302,12 +304,12 @@ fun LiveTvScreen(
                             modifier = Modifier.size(44.dp)
                         )
                         Text(
-                            text = "No channels loaded yet",
+                            text = str.noChannelsYet,
                             style = MaterialTheme.typography.titleLarge,
                             color = TextPrimary
                         )
                         Text(
-                            text = "Tap any recommended add-on above (like Pluto TV or Fenix TV) or import your own M3U playlist URL.",
+                            text = str.noChannelsBody,
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
@@ -318,7 +320,7 @@ fun LiveTvScreen(
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Import M3U Playlist", color = TextPrimary)
+                            Text(str.importM3uPlaylist, color = TextPrimary)
                         }
                     }
                 }
@@ -330,13 +332,13 @@ fun LiveTvScreen(
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
             containerColor = ObsidianSurface,
-            title = { Text("Add M3U Playlist", color = TextPrimary) },
+            title = { Text(str.importM3uPlaylist, color = TextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = playlistName,
                         onValueChange = { playlistName = it },
-                        label = { Text("Playlist Name") },
+                        label = { Text(if (str.isGreek) "Όνομα λίστας" else "Playlist Name") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -368,12 +370,12 @@ fun LiveTvScreen(
                     ),
                     modifier = Modifier.testTag("confirm_add_m3u_button")
                 ) {
-                    Text("Import")
+                    Text(if (str.isGreek) "Εισαγωγή" else "Import")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(str.cancel, color = TextSecondary)
                 }
             }
         )
@@ -385,7 +387,7 @@ fun LiveTvScreen(
             containerColor = ObsidianSurface,
             title = {
                 Text(
-                    text = "Select stream",
+                    text = if (str.isGreek) "Επιλογή ροής" else "Select stream",
                     color = TextPrimary
                 )
             },
@@ -439,7 +441,7 @@ fun LiveTvScreen(
             },
             confirmButton = {
                 TextButton(onClick = onDismissStreamPicker) {
-                    Text("Close", color = TextSecondary)
+                    Text(str.close, color = TextSecondary)
                 }
             }
         )

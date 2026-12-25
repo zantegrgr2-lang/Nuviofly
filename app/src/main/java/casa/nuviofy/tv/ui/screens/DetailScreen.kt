@@ -86,6 +86,7 @@ import casa.nuviofy.tv.ui.theme.DiscoverRose
 import casa.nuviofy.tv.ui.theme.ErrorCoral
 import casa.nuviofy.tv.ui.theme.IceSecondary
 import casa.nuviofy.tv.ui.theme.LiveEmerald
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianCardHigh
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
@@ -95,6 +96,7 @@ import casa.nuviofy.tv.ui.theme.TextMuted
 import casa.nuviofy.tv.ui.theme.TextPrimary
 import casa.nuviofy.tv.ui.theme.TextSecondary
 import casa.nuviofy.tv.ui.theme.VioletPrimary
+import casa.nuviofy.tv.ui.theme.localizedLanguageName
 import coil.compose.AsyncImage
 
 private const val DEMO_HLS_STREAM = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
@@ -123,6 +125,7 @@ fun DetailScreen(
     onOpenAddons: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val str = LocalAppStrings.current
     val uriHandler = LocalUriHandler.current
     var showRatingsSheet by remember { mutableStateOf(false) }
     var showPlayDialog by remember { mutableStateOf(false) }
@@ -215,7 +218,7 @@ fun DetailScreen(
                         modifier = Modifier.testTag("detail_score_pill")
                     )
                     Text(
-                        text = "Tap score for sources",
+                        text = str.tapScoreForSources,
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted
                     )
@@ -229,7 +232,7 @@ fun DetailScreen(
 
                 Text(
                     text = listOfNotNull(
-                        if (item.isSeries) "Series" else "Film",
+                        if (item.isSeries) str.series else str.film,
                         item.year.takeIf { it.isNotBlank() },
                         item.runtime.takeIf { it.isNotBlank() },
                         "${item.ageRating}+"
@@ -296,7 +299,7 @@ fun DetailScreen(
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (progress != null) "Resume" else "Play", style = MaterialTheme.typography.labelLarge)
+                        Text(if (progress != null) str.resume else str.play, style = MaterialTheme.typography.labelLarge)
                     }
 
                     RoundActionIcon(
@@ -322,27 +325,27 @@ fun DetailScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Your rating",
+                        text = str.yourRating,
                         style = MaterialTheme.typography.labelLarge,
                         color = TextMuted,
                         modifier = Modifier.padding(end = 4.dp)
                     )
                     RatingChip(
-                        label = "Skip",
+                        label = str.ratingSkip,
                         icon = Icons.Filled.ThumbDown,
                         selected = userRating == UserRating.DISLIKE,
                         selectedTint = ErrorCoral,
                         onClick = { onRate(UserRating.DISLIKE) }
                     )
                     RatingChip(
-                        label = "Liked",
+                        label = str.ratingLiked,
                         icon = Icons.Filled.ThumbUp,
                         selected = userRating == UserRating.LIKE,
                         selectedTint = IceSecondary,
                         onClick = { onRate(UserRating.LIKE) }
                     )
                     RatingChip(
-                        label = "Loved",
+                        label = str.ratingLoved,
                         icon = Icons.Filled.Favorite,
                         selected = userRating == UserRating.LOVE,
                         selectedTint = DiscoverRose,
@@ -358,7 +361,7 @@ fun DetailScreen(
 
                 if (item.director != null) {
                     Text(
-                        text = "Directed by ${item.director}",
+                        text = "${str.directedByPrefix} ${item.director}",
                         style = MaterialTheme.typography.labelLarge,
                         color = TextPrimary
                     )
@@ -374,7 +377,7 @@ fun DetailScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Parental guide",
+                    text = str.parentalGuide,
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary
                 )
@@ -394,7 +397,7 @@ fun DetailScreen(
             item {
                 Spacer(Modifier.height(22.dp))
                 Text(
-                    text = "Cast",
+                    text = str.castTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -422,7 +425,7 @@ fun DetailScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Episodes",
+                        text = str.episodesTitle,
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary
                     )
@@ -432,7 +435,7 @@ fun DetailScreen(
                                 FilterChip(
                                     selected = selectedSeason == s,
                                     onClick = { selectedSeason = s },
-                                    label = { Text("Season $s") },
+                                    label = { Text(str.seasonFormat(s)) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                                         selectedLabelColor = ObsidianBg
@@ -518,7 +521,7 @@ fun DetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Stremio Add-on Streams",
+                            text = str.stremioStreams,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -531,7 +534,7 @@ fun DetailScreen(
                         ) {
                             Icon(Icons.Filled.Extension, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Manage Add-ons")
+                            Text(str.manageAddons)
                         }
                     }
                 }
@@ -548,7 +551,7 @@ fun DetailScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Querying installed Stremio add-ons…",
+                                text = if (str.isGreek) "Αναζήτηση ροών από πρόσθετα Stremio…" else "Querying installed Stremio add-ons…",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -592,13 +595,13 @@ fun DetailScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = "Subtitles (${resolvedSubtitles.size} • ${availableLangs.size} lang)",
+                                        text = str.subtitlesHeaderFormat(resolvedSubtitles.size, availableLangs.size),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = TextPrimary
                                     )
                                 }
                                 Text(
-                                    text = "Pref: $preferredSubtitleLang",
+                                    text = "${str.prefLabel}: ${str.localizedLanguageName(preferredSubtitleLang)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = IceSecondary
                                 )
@@ -609,7 +612,7 @@ fun DetailScreen(
                                         FilterChip(
                                             selected = subtitleLangFilter == "All",
                                             onClick = { subtitleLangFilter = "All" },
-                                            label = { Text("All") },
+                                            label = { Text(str.all) },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = IceSecondary,
                                                 selectedLabelColor = ObsidianBg
@@ -620,7 +623,7 @@ fun DetailScreen(
                                         FilterChip(
                                             selected = subtitleLangFilter == langLabel,
                                             onClick = { subtitleLangFilter = langLabel },
-                                            label = { Text(langLabel) },
+                                            label = { Text(str.localizedLanguageName(langLabel)) },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = IceSecondary,
                                                 selectedLabelColor = ObsidianBg
@@ -634,7 +637,7 @@ fun DetailScreen(
                                     FilterChip(
                                         selected = selectedSubtitle == null,
                                         onClick = { selectedSubtitle = null },
-                                        label = { Text("Off") },
+                                        label = { Text(str.off) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                                             selectedLabelColor = ObsidianBg
@@ -642,7 +645,7 @@ fun DetailScreen(
                                     )
                                 }
                                 items(visibleSubs, key = { "${it.id}_${it.url}" }) { sub ->
-                                    val langName = SubtitleLanguages.displayName(sub.lang)
+                                    val langName = str.localizedLanguageName(SubtitleLanguages.displayName(sub.lang))
                                     val detailSuffix = sub.label.takeIf { it.isNotBlank() } ?: sub.addonName
                                     FilterChip(
                                         selected = selectedSubtitle?.url == sub.url,
@@ -754,7 +757,7 @@ fun DetailScreen(
                                     .weight(1f)
                                     .height(48.dp)
                             ) {
-                                Text("Cancel", color = TextSecondary)
+                                Text(str.cancel, color = TextSecondary)
                             }
                             Button(
                                 onClick = {
@@ -775,7 +778,7 @@ fun DetailScreen(
                                     .height(48.dp)
                                     .testTag("confirm_play_button")
                             ) {
-                                Text("Play URL")
+                                Text(str.play)
                             }
                         }
                     }

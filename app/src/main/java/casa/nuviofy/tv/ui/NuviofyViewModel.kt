@@ -775,7 +775,8 @@ class NuviofyViewModel(
                     subtitleLang = selectedSubtitle?.lang,
                     subtitles = st.resolvedSubtitles,
                     preferredSubtitleLang = st.settings.preferredSubtitleLang,
-                    secondarySubtitleLang = st.settings.secondarySubtitleLang
+                    secondarySubtitleLang = st.settings.secondarySubtitleLang,
+                    preferredAudioLang = st.settings.preferredAudioLang
                 )
             )
         }
@@ -1057,7 +1058,8 @@ class NuviofyViewModel(
                                     url = streams.first().url,
                                     isLive = true,
                                     preferredSubtitleLang = current.settings.preferredSubtitleLang,
-                                    secondarySubtitleLang = current.settings.secondarySubtitleLang
+                                    secondarySubtitleLang = current.settings.secondarySubtitleLang,
+                                    preferredAudioLang = current.settings.preferredAudioLang
                                 )
                             )
                         }
@@ -1096,7 +1098,8 @@ class NuviofyViewModel(
                     url = candidate.url,
                     isLive = true,
                     preferredSubtitleLang = st.settings.preferredSubtitleLang,
-                    secondarySubtitleLang = st.settings.secondarySubtitleLang
+                    secondarySubtitleLang = st.settings.secondarySubtitleLang,
+                    preferredAudioLang = st.settings.preferredAudioLang
                 )
             )
         }
@@ -1124,7 +1127,8 @@ class NuviofyViewModel(
                     subtitleLang = subtitle?.lang,
                     subtitles = st.resolvedSubtitles,
                     preferredSubtitleLang = st.settings.preferredSubtitleLang,
-                    secondarySubtitleLang = st.settings.secondarySubtitleLang
+                    secondarySubtitleLang = st.settings.secondarySubtitleLang,
+                    preferredAudioLang = st.settings.preferredAudioLang
                 )
             )
         }

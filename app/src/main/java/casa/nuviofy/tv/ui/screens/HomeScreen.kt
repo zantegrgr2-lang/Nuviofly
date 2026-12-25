@@ -73,6 +73,7 @@ import casa.nuviofy.tv.ui.components.SectionHeader
 import casa.nuviofy.tv.ui.components.TechnicalBadge
 import casa.nuviofy.tv.ui.components.TopTenRankCard
 import casa.nuviofy.tv.ui.theme.LiveEmerald
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
@@ -93,6 +94,7 @@ fun HomeScreen(
     onOpenAddons: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val str = LocalAppStrings.current
     if (state.isLoading || state.catalog.isEmpty()) {
         Box(
             modifier = modifier
@@ -104,7 +106,7 @@ fun HomeScreen(
                 PlasmaLoader(reducedMotion = state.settings.reduceMotion)
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "Loading Nuviofy…",
+                    text = str.loadingApp,
                     style = MaterialTheme.typography.titleMedium,
                     color = TextSecondary
                 )
@@ -261,7 +263,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Extension,
-                            contentDescription = "Stremio Add-ons",
+                            contentDescription = str.stremioAddonsTitle,
                             tint = if (state.installedAddons.isNotEmpty()) MaterialTheme.colorScheme.primary else TextPrimary,
                             modifier = Modifier.size(21.dp)
                         )
@@ -279,7 +281,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Search,
-                            contentDescription = "Search catalog",
+                            contentDescription = str.searchCatalogDesc,
                             tint = TextPrimary,
                             modifier = Modifier.size(22.dp)
                         )
@@ -310,6 +312,7 @@ private fun CinematicHomeLayout(
     onToggleSave: (Int) -> Unit,
     onOpenCollection: (MediaCollection) -> Unit
 ) {
+    val str = LocalAppStrings.current
     val heroItems = state.heroItems
     val pagerState = rememberPagerState(pageCount = { heroItems.size })
 
@@ -370,8 +373,8 @@ private fun CinematicHomeLayout(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionHeader(
-                        title = "Continue watching",
-                        subtitle = "Pick up right where you left off"
+                        title = str.continueWatching,
+                        subtitle = str.continueWatchingSubtitle
                     )
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -394,8 +397,8 @@ private fun CinematicHomeLayout(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeader(
-                    title = "Top 10 today",
-                    subtitle = "Highest-rated films and series in your hub"
+                    title = str.topTenToday,
+                    subtitle = str.topTenSubtitle
                 )
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -416,8 +419,8 @@ private fun CinematicHomeLayout(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeader(
-                    title = "Curated collections",
-                    subtitle = "Directors, awards, and editorial spotlights"
+                    title = str.curatedCollections,
+                    subtitle = str.curatedCollectionsSubtitle
                 )
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -438,8 +441,8 @@ private fun CinematicHomeLayout(
             val movies = state.catalog.filter { it.type == MediaType.MOVIE }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeader(
-                    title = "Films",
-                    subtitle = "${movies.size} movies ready to explore"
+                    title = str.films,
+                    subtitle = "${movies.size} ${str.filmsSubtitle}"
                 )
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -461,8 +464,8 @@ private fun CinematicHomeLayout(
             val series = state.catalog.filter { it.type == MediaType.SERIES }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeader(
-                    title = "Series",
-                    subtitle = "${series.size} shows with episode guides"
+                    title = str.series,
+                    subtitle = "${series.size} ${str.seriesSubtitle}"
                 )
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -488,6 +491,7 @@ private fun HeroSlide(
     onOpenDetail: () -> Unit,
     onToggleSave: () -> Unit
 ) {
+    val str = LocalAppStrings.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -564,7 +568,7 @@ private fun HeroSlide(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Watch", style = MaterialTheme.typography.labelLarge)
+                    Text(str.watch, style = MaterialTheme.typography.labelLarge)
                 }
                 OutlinedButton(
                     onClick = onToggleSave,
@@ -582,7 +586,7 @@ private fun HeroSlide(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(if (isSaved) "Saved" else "My List", style = MaterialTheme.typography.labelLarge)
+                    Text(if (isSaved) str.saved else str.libraryTabList, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

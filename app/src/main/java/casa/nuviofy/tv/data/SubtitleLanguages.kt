@@ -132,7 +132,7 @@ object SubtitleLanguages {
             name = "Greek",
             nativeName = "Ελληνικά",
             primaryCode = "el",
-            aliases = setOf("el", "ell", "gre", "greek")
+            aliases = setOf("el", "ell", "gre", "el-gr", "el-cy", "gr", "grc", "greek", "ελληνικά", "ελληνικα")
         ),
         SubtitleLanguageOption(
             name = "Romanian",
@@ -145,6 +145,7 @@ object SubtitleLanguages {
     val quickChips: List<String> = listOf(
         OFF,
         "English",
+        "Greek",
         "Portuguese (Brazil)",
         "Portuguese",
         "Spanish",
@@ -217,6 +218,11 @@ object SubtitleLanguages {
                 if (opt.name == "Portuguese (Brazil)") {
                     tags.add("pt")
                     tags.add("por")
+                } else if (opt.name == "Greek") {
+                    tags.add("el-GR")
+                    tags.add("el-CY")
+                    tags.add("ell")
+                    tags.add("gre")
                 }
             } else {
                 tags.add(name.trim().lowercase(Locale.US))

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nuviofy</string>
+    <string name="nav_home">Αρχική</string>
+    <string name="nav_discover">Ανακάλυψη</string>
+    <string name="nav_live_tv">Live TV</string>
+    <string name="nav_library">Βιβλιοθήκη</string>
+    <string name="nav_settings">Ρυθμίσεις</string>
+    <string name="search_hint">Αναζήτηση ταινιών, σειρών, ηθοποιών, ειδών…</string>
+    <string name="action_play">Αναπαραγωγή</string>
+    <string name="action_resume">Συνέχεια</string>
+    <string name="action_save">Αποθήκευση</string>
+    <string name="action_saved">Αποθηκευμένο</string>
+    <string name="action_skip">Παράλειψη</string>
+    <string name="action_seen">Είδε</string>
+    <string name="action_refresh">Ανανέωση</string>
+    <string name="action_back">Πίσω</string>
+    <string name="action_add">Προσθήκη</string>
+    <string name="action_remove">Αφαίρεση</string>
+    <string name="empty_library_title">Η λίστα σας είναι άδεια</string>
+    <string name="empty_library_body">Αποθηκεύστε τίτλους από την Αρχική, τις Λεπτομέρειες ή την Ανακάλυψη για να τους κρατήσετε εδώ.</string>
+    <string name="empty_channels_title">Δεν έχουν φορτωθεί ζωντανά κανάλια</string>
+    <string name="empty_channels_body">Πατήστε ένα προτεινόμενο πρόσθετο Live TV ή προσθέστε μια λίστα M3U για να περιηγηθείτε στα κανάλια.</string>
+</resources>

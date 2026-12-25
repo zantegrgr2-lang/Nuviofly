@@ -60,6 +60,7 @@ import casa.nuviofy.tv.data.StremioMetaPreview
 import casa.nuviofy.tv.ui.NuviofyUiState
 import casa.nuviofy.tv.ui.components.ScorePill
 import casa.nuviofy.tv.ui.theme.IceSecondary
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
@@ -76,8 +77,13 @@ fun LibraryScreen(
     onOpenDetail: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val str = LocalAppStrings.current
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("My List (${state.savedItems.size})", "Watching (${state.continueWatchingItems.size})", "Seen (${state.seenItems.size})")
+    val tabs = listOf(
+        "${str.libraryTabList} (${state.savedItems.size})",
+        "${str.libraryTabWatching} (${state.continueWatchingItems.size})",
+        "${str.libraryTabSeen} (${state.seenItems.size})"
+    )
     val displayItems = when (tab) {
         0 -> state.savedItems
         1 -> state.continueWatchingItems.map { it.first }
@@ -92,12 +98,12 @@ fun LibraryScreen(
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
-                text = "Library",
+                text = str.libraryTitle,
                 style = MaterialTheme.typography.headlineLarge,
                 color = TextPrimary
             )
             Text(
-                text = "Saved watchlist, progress, and watched history",
+                text = str.librarySubtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = TextMuted
             )
@@ -136,12 +142,12 @@ fun LibraryScreen(
                         modifier = Modifier.size(48.dp)
                     )
                     Text(
-                        text = if (tab == 0) "Your list is empty" else "Nothing here yet",
+                        text = if (tab == 0) str.libraryEmptyList else str.libraryEmptyOther,
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Save or rate titles from Home and Discover to build your library.",
+                        text = str.libraryEmptyBody,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -172,6 +178,7 @@ fun SearchScreen(
     onOpenStremioMeta: (StremioMetaPreview) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val str = LocalAppStrings.current
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -198,7 +205,7 @@ fun SearchScreen(
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = onQueryChange,
-                placeholder = { Text("Search titles, cast, genres…", color = TextMuted) },
+                placeholder = { Text(str.searchPlaceholder, color = TextMuted) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = TextSecondary) },
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
@@ -225,7 +232,7 @@ fun SearchScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf(null to "All", MediaType.MOVIE to "Films", MediaType.SERIES to "Series").forEach { (type, label) ->
+            listOf(null to str.all, MediaType.MOVIE to str.films, MediaType.SERIES to str.series).forEach { (type, label) ->
                 FilterChip(
                     selected = state.searchTypeFilter == type,
                     onClick = { onTypeFilterChange(type) },
@@ -244,7 +251,7 @@ fun SearchScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "From installed Stremio add-ons",
+                    text = str.fromInstalledAddons,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 16.dp)
@@ -284,6 +291,7 @@ fun CollectionDetailScreen(
     onOpenDetail: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val str = LocalAppStrings.current
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -323,7 +331,7 @@ fun CollectionDetailScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = str.back,
                             tint = TextPrimary
                         )
                     }
@@ -335,7 +343,7 @@ fun CollectionDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "CURATED COLLECTION",
+                        text = str.curatedCollectionLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = IceSecondary
                     )
@@ -401,6 +409,7 @@ fun CollectionDetailScreen(
 
 @Composable
 private fun CompactGridCard(item: MediaItem, onClick: () -> Unit) {
+    val str = LocalAppStrings.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -445,7 +454,7 @@ private fun CompactGridCard(item: MediaItem, onClick: () -> Unit) {
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "${if (item.isSeries) "Series" else "Film"} • ${item.year}",
+                    text = "${if (item.isSeries) str.series else str.film} • ${item.year}",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted,
                     maxLines = 1

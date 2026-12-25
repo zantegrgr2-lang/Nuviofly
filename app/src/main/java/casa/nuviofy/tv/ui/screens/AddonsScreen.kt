@@ -86,6 +86,7 @@ import casa.nuviofy.tv.ui.theme.CinemaGold
 import casa.nuviofy.tv.ui.theme.ErrorCoral
 import casa.nuviofy.tv.ui.theme.IceSecondary
 import casa.nuviofy.tv.ui.theme.LiveEmerald
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
@@ -93,6 +94,7 @@ import casa.nuviofy.tv.ui.theme.ObsidianSurfaceVariant
 import casa.nuviofy.tv.ui.theme.TextMuted
 import casa.nuviofy.tv.ui.theme.TextPrimary
 import casa.nuviofy.tv.ui.theme.TextSecondary
+import casa.nuviofy.tv.ui.theme.localizedLanguageName
 import coil.compose.AsyncImage
 
 @Composable
@@ -106,6 +108,7 @@ fun AddonsScreen(
     onOpenMeta: (StremioMetaPreview) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val str = LocalAppStrings.current
     var manifestUrlInput by remember { mutableStateOf("") }
 
     LazyColumn(
@@ -143,12 +146,16 @@ fun AddonsScreen(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Stremio Add-ons",
+                        text = str.stremioAddonsTitle,
                         style = MaterialTheme.typography.headlineMedium,
                         color = TextPrimary
                     )
                     Text(
-                        text = "${state.installedAddons.size} installed • v3 protocol",
+                        text = if (str.isGreek) {
+                            "${state.installedAddons.size} εγκατεστημένα • πρωτόκολλο v3"
+                        } else {
+                            "${state.installedAddons.size} installed • v3 protocol"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
@@ -196,13 +203,17 @@ fun AddonsScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Install Stremio Add-on",
+                            text = if (str.isGreek) "Εγκατάσταση προσθέτου Stremio" else "Install Stremio Add-on",
                             style = MaterialTheme.typography.titleMedium,
                             color = TextPrimary
                         )
                     }
                     Text(
-                        text = "Paste any Stremio v3 manifest URL (https://…/manifest.json or stremio://…). Installed add-ons are saved locally on this device.",
+                        text = if (str.isGreek) {
+                            "Επικολλήστε οποιοδήποτε URL manifest v3 (https://…/manifest.json ή stremio://…)."
+                        } else {
+                            "Paste any Stremio v3 manifest URL (https://…/manifest.json or stremio://…). Installed add-ons are saved locally on this device."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -274,11 +285,11 @@ fun AddonsScreen(
                                 color = ObsidianBg
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Installing…", style = MaterialTheme.typography.labelLarge)
+                            Text(if (str.isGreek) "Εγκατάσταση…" else "Installing…", style = MaterialTheme.typography.labelLarge)
                         } else {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Install Add-on", style = MaterialTheme.typography.labelLarge)
+                            Text(if (str.isGreek) "Εγκατάσταση προσθέτου" else "Install Add-on", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -290,7 +301,7 @@ fun AddonsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Stremio add-on directory",
+                        text = if (str.isGreek) "Κατάλογος προσθέτων Stremio" else "Stremio add-on directory",
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -325,7 +336,11 @@ fun AddonsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Installed add-ons (${state.installedAddons.size})",
+                    text = if (str.isGreek) {
+                        "Εγκατεστημένα πρόσθετα (${state.installedAddons.size})"
+                    } else {
+                        "Installed add-ons (${state.installedAddons.size})"
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary
                 )
@@ -707,6 +722,7 @@ fun StremioMetaSheet(
     onResolveStreams: (String, String) -> Unit,
     onPlayStream: (StreamCandidate, String, String, StremioSubtitle?) -> Unit
 ) {
+    val str = LocalAppStrings.current
     val uriHandler = LocalUriHandler.current
     val seasons = remember(meta.videos) {
         meta.videos.map { it.season }.distinct().sorted()
@@ -975,13 +991,13 @@ fun StremioMetaSheet(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Subtitles (${resolvedSubtitles.size} • ${availableLangs.size} lang)",
+                                    text = str.subtitlesHeaderFormat(resolvedSubtitles.size, availableLangs.size),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = TextPrimary
                                 )
                             }
                             Text(
-                                text = "Pref: $preferredSubtitleLang",
+                                text = "${str.prefLabel}: ${str.localizedLanguageName(preferredSubtitleLang)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = IceSecondary
                             )
@@ -992,7 +1008,7 @@ fun StremioMetaSheet(
                                     FilterChip(
                                         selected = subtitleLangFilter == "All",
                                         onClick = { subtitleLangFilter = "All" },
-                                        label = { Text("All") },
+                                        label = { Text(str.all) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = IceSecondary,
                                             selectedLabelColor = ObsidianBg
@@ -1003,7 +1019,7 @@ fun StremioMetaSheet(
                                     FilterChip(
                                         selected = subtitleLangFilter == langLabel,
                                         onClick = { subtitleLangFilter = langLabel },
-                                        label = { Text(langLabel) },
+                                        label = { Text(str.localizedLanguageName(langLabel)) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = IceSecondary,
                                             selectedLabelColor = ObsidianBg
@@ -1017,7 +1033,7 @@ fun StremioMetaSheet(
                                 FilterChip(
                                     selected = selectedSubtitle == null,
                                     onClick = { selectedSubtitle = null },
-                                    label = { Text("Off") },
+                                    label = { Text(str.off) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                                         selectedLabelColor = ObsidianBg
@@ -1025,7 +1041,7 @@ fun StremioMetaSheet(
                                 )
                             }
                             items(visibleSubs, key = { "${it.id}_${it.url}" }) { sub ->
-                                val langName = SubtitleLanguages.displayName(sub.lang)
+                                val langName = str.localizedLanguageName(SubtitleLanguages.displayName(sub.lang))
                                 val detailSuffix = sub.label.takeIf { it.isNotBlank() } ?: sub.addonName
                                 FilterChip(
                                     selected = selectedSubtitle?.url == sub.url,

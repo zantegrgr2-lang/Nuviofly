@@ -23,10 +23,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Tv
@@ -63,6 +65,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.draw.clip
+import casa.nuviofy.tv.data.AppLanguage
 import casa.nuviofy.tv.data.AppSettings
 import casa.nuviofy.tv.data.HomeLayout
 import casa.nuviofy.tv.data.InterfacePreference
@@ -75,6 +78,7 @@ import casa.nuviofy.tv.ui.components.PlasmaLoader
 import casa.nuviofy.tv.ui.theme.ErrorCoral
 import casa.nuviofy.tv.ui.theme.IceSecondary
 import casa.nuviofy.tv.ui.theme.LiveEmerald
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
@@ -82,7 +86,14 @@ import casa.nuviofy.tv.ui.theme.ObsidianSurfaceVariant
 import casa.nuviofy.tv.ui.theme.TextMuted
 import casa.nuviofy.tv.ui.theme.TextPrimary
 import casa.nuviofy.tv.ui.theme.TextSecondary
+import casa.nuviofy.tv.ui.theme.localizedLanguageName
 import java.util.Locale
+
+private enum class LanguagePickerTarget {
+    PRIMARY_SUB,
+    SECONDARY_SUB,
+    AUDIO
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,10 +107,10 @@ fun SettingsScreen(
     onSignOutNuvio: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val str = LocalAppStrings.current
     val s = state.settings
     val dbGain = GanhoMath.decibeis(s.volumeBoostPct)
-    // null = closed, true = primary picker, false = secondary fallback picker
-    var subtitlePickerIsPrimary by remember { mutableStateOf<Boolean?>(null) }
+    var pickerTarget by remember { mutableStateOf<LanguagePickerTarget?>(null) }
 
     LazyColumn(
         modifier = modifier
@@ -112,12 +123,12 @@ fun SettingsScreen(
         item {
             Column {
                 Text(
-                    text = "Settings",
+                    text = str.settingsTitle,
                     style = MaterialTheme.typography.headlineLarge,
                     color = TextPrimary
                 )
                 Text(
-                    text = "Nuvio TV account, audio, appearance, sources, and metadata",
+                    text = str.settingsSubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
@@ -133,52 +144,103 @@ fun SettingsScreen(
             )
         }
 
-        // Playback & Audio (GanhoMath + Downmix)
+        // Subtitles & Languages (App Locale + Audio + Subtitles with Greek Ελληνικά first-class support)
         item {
-            SettingsGroup(title = "Playback & Audio") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SettingsGroup(title = str.subtitlesLanguagesTitle) {
+                // App UI Language
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Default volume boost", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                        Text(
-                            text = "${s.volumeBoostPct}% (${String.format(Locale.US, "%+.1f dB", dbGain)})",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = IceSecondary
+                        Icon(
+                            imageVector = Icons.Filled.Language,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
                         )
+                        Column {
+                            Text(
+                                text = str.appLanguageLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = str.appLanguageSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted
+                            )
+                        }
                     }
-                    Text(
-                        text = "Above 100% applies soft-limited PCM boost up to +6.0 dB.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted
-                    )
-                    Slider(
-                        value = s.volumeBoostPct.toFloat(),
-                        onValueChange = { valPct ->
-                            onUpdateSettings { it.copy(volumeBoostPct = valPct.toInt()) }
-                        },
-                        valueRange = 0f..200f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary
-                        ),
-                        modifier = Modifier.testTag("settings_volume_slider")
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppLanguage.entries.forEach { lang ->
+                            val selected = s.appLanguage == lang
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onUpdateSettings { it.copy(appLanguage = lang) } },
+                                label = { Text(lang.label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = ObsidianBg
+                                ),
+                                modifier = Modifier.testTag("settings_app_lang_${lang.tag}")
+                            )
+                        }
+                    }
                 }
 
-                SettingsToggleRow(
-                    title = "Downmix surround to stereo",
-                    subtitle = "Converts 5.1 and 7.1 tracks cleanly for TV and phone speakers",
-                    checked = s.downmixToStereo,
-                    onCheckedChange = { checked -> onUpdateSettings { it.copy(downmixToStereo = checked) } }
-                )
-            }
-        }
+                // Preferred Audio Language
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { pickerTarget = LanguagePickerTarget.AUDIO }
+                        .testTag("settings_audio_lang_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    color = ObsidianBg.copy(alpha = 0.55f),
+                    border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = null,
+                                tint = IceSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = str.preferredAudioLang,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = TextPrimary
+                                )
+                                Text(
+                                    text = str.preferredAudioDesc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextMuted
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = str.localizedLanguageName(s.preferredAudioLang),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
 
-        // Subtitles & Languages
-        item {
-            SettingsGroup(title = "Subtitles & Languages") {
+                // Preferred Subtitle Language
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -197,22 +259,22 @@ fun SettingsScreen(
                         )
                         Column {
                             Text(
-                                text = "Preferred subtitle language",
+                                text = str.preferredSubtitleLang,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Auto-selects embedded & Stremio subtitle tracks",
+                                text = str.preferredSubtitleDesc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )
                         }
                     }
                     TextButton(
-                        onClick = { subtitlePickerIsPrimary = true },
+                        onClick = { pickerTarget = LanguagePickerTarget.PRIMARY_SUB },
                         modifier = Modifier.testTag("settings_sub_lang_all_button")
                     ) {
-                        Text("All (${SubtitleLanguages.options.size})")
+                        Text(str.allLanguagesCount(SubtitleLanguages.options.size))
                     }
                 }
 
@@ -224,7 +286,7 @@ fun SettingsScreen(
                             onClick = {
                                 onUpdateSettings { it.copy(preferredSubtitleLang = langName) }
                             },
-                            label = { Text(langName) },
+                            label = { Text(str.localizedLanguageName(langName)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary,
                                 selectedLabelColor = ObsidianBg
@@ -236,8 +298,8 @@ fun SettingsScreen(
                         item {
                             FilterChip(
                                 selected = true,
-                                onClick = { subtitlePickerIsPrimary = true },
-                                label = { Text(s.preferredSubtitleLang) },
+                                onClick = { pickerTarget = LanguagePickerTarget.PRIMARY_SUB },
+                                label = { Text(str.localizedLanguageName(s.preferredSubtitleLang)) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = ObsidianBg
@@ -251,7 +313,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable { subtitlePickerIsPrimary = false }
+                        .clickable { pickerTarget = LanguagePickerTarget.SECONDARY_SUB }
                         .testTag("settings_secondary_sub_button"),
                     shape = RoundedCornerShape(14.dp),
                     color = ObsidianBg.copy(alpha = 0.55f),
@@ -266,19 +328,19 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Fallback subtitle language",
+                                text = str.fallbackSubtitleLang,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Used when ${s.preferredSubtitleLang} isn't available",
+                                text = str.fallbackSubtitleDesc(str.localizedLanguageName(s.preferredSubtitleLang)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )
                         }
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = s.secondarySubtitleLang,
+                            text = str.localizedLanguageName(s.secondarySubtitleLang),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -287,18 +349,65 @@ fun SettingsScreen(
             }
         }
 
+        // Playback & Audio (GanhoMath + Downmix)
+        item {
+            SettingsGroup(title = str.playbackAudioTitle) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(str.defaultVolumeBoost, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(
+                            text = "${s.volumeBoostPct}% (${String.format(Locale.US, "%+.1f dB", dbGain)})",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = IceSecondary
+                        )
+                    }
+                    Text(
+                        text = str.volumeBoostHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
+                    )
+                    Slider(
+                        value = s.volumeBoostPct.toFloat(),
+                        onValueChange = { valPct ->
+                            onUpdateSettings { it.copy(volumeBoostPct = valPct.toInt()) }
+                        },
+                        valueRange = 0f..200f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier.testTag("settings_volume_slider")
+                    )
+                }
+
+                SettingsToggleRow(
+                    title = str.downmixTitle,
+                    subtitle = str.downmixSubtitle,
+                    checked = s.downmixToStereo,
+                    onCheckedChange = { checked -> onUpdateSettings { it.copy(downmixToStereo = checked) } }
+                )
+            }
+        }
+
         // Appearance with live Plasma preview
         item {
-            SettingsGroup(title = "Appearance & Interface") {
+            SettingsGroup(title = str.appearanceTitle) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Loading preview", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(str.loadingPreview, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                         Text(
-                            text = if (s.reduceMotion) "Static low-motion Plasma ring" else "Animated Plasma loading rings",
+                            text = if (s.reduceMotion) {
+                                if (str.isGreek) "Στατικός δακτύλιος Plasma" else "Static low-motion Plasma ring"
+                            } else {
+                                if (str.isGreek) "Κινούμενοι δακτύλιοι φόρτωσης Plasma" else "Animated Plasma loading rings"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = TextMuted
                         )
@@ -307,20 +416,20 @@ fun SettingsScreen(
                 }
 
                 SettingsToggleRow(
-                    title = "Reduce motion",
-                    subtitle = "Minimizes animations across carousels and loaders",
+                    title = str.reduceMotion,
+                    subtitle = str.reduceMotionDesc,
                     checked = s.reduceMotion,
                     onCheckedChange = { checked -> onUpdateSettings { it.copy(reduceMotion = checked) } }
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Accent color (${s.accentColor.title})",
+                        text = "${str.accentColorLabel} (${s.accentColor.title})",
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Choose from 7 cinema accent palettes across the entire app.",
+                        text = str.accentColorDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
@@ -331,9 +440,9 @@ fun SettingsScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Home layout (5 styles)", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text(str.homeLayoutLabel, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                     Text(
-                        text = "Preview and pick how your home catalog is arranged.",
+                        text = str.homeLayoutDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
@@ -371,7 +480,7 @@ fun SettingsScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Interface mode", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text(str.interfaceModeLabel, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         InterfacePreference.entries.forEach { pref ->
                             FilterChip(
@@ -391,7 +500,7 @@ fun SettingsScreen(
 
         // Sources & Add-ons
         item {
-            SettingsGroup(title = "Stremio Add-ons & Sources") {
+            SettingsGroup(title = str.addonsSourcesTitle) {
                 OutlinedButton(
                     onClick = onOpenAddons,
                     shape = RoundedCornerShape(14.dp),
@@ -409,7 +518,7 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        text = "Manage Stremio Add-ons (${state.installedAddons.size})",
+                        text = str.manageAddonsCount(state.installedAddons.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = TextPrimary
                     )
@@ -417,7 +526,7 @@ fun SettingsScreen(
 
                 if (state.installedAddons.isEmpty() && state.m3uPlaylists.isEmpty()) {
                     Text(
-                        text = "No external Stremio add-ons or M3U playlists added yet.",
+                        text = str.noExternalAddonsYet,
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
@@ -452,12 +561,12 @@ fun SettingsScreen(
 
         // Optional TMDB API key
         item {
-            SettingsGroup(title = "Metadata & About") {
+            SettingsGroup(title = str.metadataAboutTitle) {
                 OutlinedTextField(
                     value = s.tmdbApiKey,
                     onValueChange = { key -> onUpdateSettings { it.copy(tmdbApiKey = key) } },
-                    label = { Text("TMDB API Key (optional)") },
-                    placeholder = { Text("Paste your personal key") },
+                    label = { Text(str.tmdbKeyLabel) },
+                    placeholder = { Text(str.tmdbKeyPlaceholder) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -468,7 +577,11 @@ fun SettingsScreen(
                     color = TextSecondary
                 )
                 Text(
-                    text = "Includes the bundled 40-title catalog, episode guides, cast portraits, cinematic collection banners, and curated public Live TV add-on directory. Licensed GPL-3.0.",
+                    text = if (str.isGreek) {
+                        "Περιλαμβάνει 40 τίτλους, οδηγούς επεισοδίων, ηθοποιούς, ελληνικά μενού & υπότιτλους και κατάλογο Live TV. Άδεια GPL-3.0."
+                    } else {
+                        "Includes the bundled 40-title catalog, episode guides, cast portraits, cinematic collection banners, and curated public Live TV add-on directory. Licensed GPL-3.0."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
@@ -476,19 +589,33 @@ fun SettingsScreen(
         }
     }
 
-    val pickerTargetIsPrimary = subtitlePickerIsPrimary
-    if (pickerTargetIsPrimary != null) {
+    val activeTarget = pickerTarget
+    if (activeTarget != null) {
+        val sheetTitle = when (activeTarget) {
+            LanguagePickerTarget.PRIMARY_SUB -> str.preferredSubtitleLang
+            LanguagePickerTarget.SECONDARY_SUB -> str.fallbackSubtitleLang
+            LanguagePickerTarget.AUDIO -> str.preferredAudioLang
+        }
+        val currentSelection = when (activeTarget) {
+            LanguagePickerTarget.PRIMARY_SUB -> s.preferredSubtitleLang
+            LanguagePickerTarget.SECONDARY_SUB -> s.secondarySubtitleLang
+            LanguagePickerTarget.AUDIO -> s.preferredAudioLang
+        }
         SubtitleLanguagePickerSheet(
-            title = if (pickerTargetIsPrimary) "Preferred subtitle language" else "Fallback subtitle language",
-            selectedLanguage = if (pickerTargetIsPrimary) s.preferredSubtitleLang else s.secondarySubtitleLang,
+            title = sheetTitle,
+            selectedLanguage = currentSelection,
+            includeOff = activeTarget != LanguagePickerTarget.AUDIO,
             onSelect = { chosen ->
                 onUpdateSettings { current ->
-                    if (pickerTargetIsPrimary) current.copy(preferredSubtitleLang = chosen)
-                    else current.copy(secondarySubtitleLang = chosen)
+                    when (activeTarget) {
+                        LanguagePickerTarget.PRIMARY_SUB -> current.copy(preferredSubtitleLang = chosen)
+                        LanguagePickerTarget.SECONDARY_SUB -> current.copy(secondarySubtitleLang = chosen)
+                        LanguagePickerTarget.AUDIO -> current.copy(preferredAudioLang = chosen)
+                    }
                 }
-                subtitlePickerIsPrimary = null
+                pickerTarget = null
             },
-            onDismiss = { subtitlePickerIsPrimary = null }
+            onDismiss = { pickerTarget = null }
         )
     }
 }
@@ -498,17 +625,25 @@ fun SettingsScreen(
 private fun SubtitleLanguagePickerSheet(
     title: String,
     selectedLanguage: String,
+    includeOff: Boolean,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val str = LocalAppStrings.current
     var query by remember { mutableStateOf("") }
-    val filtered = remember(query) {
+    val baseOptions = remember(includeOff) {
+        if (includeOff) SubtitleLanguages.options
+        else SubtitleLanguages.options.filter { !SubtitleLanguages.isOff(it.name) }
+    }
+    val filtered = remember(query, baseOptions, str.isGreek) {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) SubtitleLanguages.options
-        else SubtitleLanguages.options.filter {
+        if (q.isEmpty()) baseOptions
+        else baseOptions.filter {
             it.name.lowercase().contains(q) ||
                 it.nativeName.lowercase().contains(q) ||
-                it.primaryCode.lowercase().contains(q)
+                str.localizedLanguageName(it.name).lowercase().contains(q) ||
+                it.primaryCode.lowercase().contains(q) ||
+                it.aliases.any { alias -> alias.contains(q) }
         }
     }
 
@@ -531,7 +666,7 @@ private fun SubtitleLanguagePickerSheet(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search language or ISO code (e.g. pt, es, ja)", color = TextMuted) },
+                placeholder = { Text(str.searchLanguagePlaceholder, color = TextMuted) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = TextSecondary) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -549,6 +684,7 @@ private fun SubtitleLanguagePickerSheet(
                 items(filtered, key = { it.name }) { opt ->
                     val isSelected = selectedLanguage.equals(opt.name, ignoreCase = true)
                     val accent = MaterialTheme.colorScheme.primary
+                    val displayPrimary = str.localizedLanguageName(opt.name)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -572,12 +708,16 @@ private fun SubtitleLanguagePickerSheet(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = opt.name,
+                                    text = displayPrimary,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = if (isSelected) accent else TextPrimary
                                 )
                                 Text(
-                                    text = opt.nativeName,
+                                    text = if (displayPrimary.equals(opt.nativeName, ignoreCase = true)) {
+                                        opt.name
+                                    } else {
+                                        opt.nativeName
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextMuted
                                 )
@@ -696,9 +836,10 @@ private fun NuvioAccountCard(
     onOpenNuvioLogin: () -> Unit,
     onSignOutNuvio: () -> Unit
 ) {
+    val str = LocalAppStrings.current
     val session = state.nuvioSession?.takeIf { it.isSignedIn }
 
-    SettingsGroup(title = "Nuvio TV Account") {
+    SettingsGroup(title = str.nuvioAccountTitle) {
         if (session != null) {
             Row(
                 modifier = Modifier
@@ -764,7 +905,7 @@ private fun NuvioAccountCard(
                 ) {
                     Icon(Icons.Filled.Tv, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Account", color = TextPrimary)
+                    Text(str.nuvioAccountManage, color = TextPrimary)
                 }
                 OutlinedButton(
                     onClick = onSignOutNuvio,
@@ -778,12 +919,12 @@ private fun NuvioAccountCard(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Sign Out")
+                    Text(str.signOut)
                 }
             }
         } else {
             Text(
-                text = "Optional: sign in with your Nuvio account, pair using nuvio.tv/tv-login, or verify a session token.",
+                text = str.nuvioAccountOptional,
                 style = MaterialTheme.typography.bodySmall,
                 color = TextMuted
             )
@@ -805,7 +946,7 @@ private fun NuvioAccountCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Sign in to Nuvio TV", style = MaterialTheme.typography.labelLarge)
+                Text(str.nuvioSignInButton, style = MaterialTheme.typography.labelLarge)
             }
         }
     }
