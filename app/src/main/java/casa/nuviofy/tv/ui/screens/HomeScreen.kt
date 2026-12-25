@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import casa.nuviofy.tv.data.AccentColor
 import casa.nuviofy.tv.data.HomeLayout
+import casa.nuviofy.tv.data.InterfaceSize
 import casa.nuviofy.tv.data.MediaCollection
 import casa.nuviofy.tv.data.MediaItem
 import casa.nuviofy.tv.data.MediaType
@@ -90,6 +91,8 @@ fun HomeScreen(
     onOpenCollection: (MediaCollection) -> Unit,
     onSelectLayout: (HomeLayout) -> Unit,
     onSelectAccent: (AccentColor) -> Unit,
+    onSelectInterfaceSize: (InterfaceSize) -> Unit = {},
+    onUpdateScale: (Int, Int) -> Unit = { _, _ -> },
     onOpenSettings: () -> Unit,
     onOpenAddons: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -295,8 +298,13 @@ fun HomeScreen(
         LayoutSwitcherSheet(
             currentLayout = activeLayout,
             currentAccent = state.settings.accentColor,
+            currentInterfaceSize = state.settings.matchingInterfaceSizePreset(),
+            textScalePct = state.settings.textScalePct,
+            componentScalePct = state.settings.componentScalePct,
             onSelectLayout = onSelectLayout,
             onSelectAccent = onSelectAccent,
+            onSelectInterfaceSize = onSelectInterfaceSize,
+            onUpdateScale = onUpdateScale,
             onDismiss = { showLayoutSheet = false }
         )
     }

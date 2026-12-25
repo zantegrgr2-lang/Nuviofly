@@ -5,7 +5,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import casa.nuviofy.tv.data.AccentColor
 
@@ -24,9 +27,18 @@ val NuviofyShapes = Shapes(
 @Composable
 fun NuviofyTheme(
     accentColor: AccentColor = AccentColor.VIOLET,
+    textScalePct: Int = 100,
+    componentScalePct: Int = 100,
     content: @Composable () -> Unit
 ) {
     val palette = paletteFor(accentColor)
+    val componentScale = componentScalePct.coerceIn(85, 135) / 100f
+    val textScale = textScalePct.coerceIn(85, 150) / 100f
+    val baseDensity = LocalDensity.current
+    val scaledDensity = Density(
+        density = baseDensity.density * componentScale,
+        fontScale = baseDensity.fontScale * (textScale / componentScale)
+    )
     val colorScheme = darkColorScheme(
         primary = palette.primary,
         onPrimary = ObsidianBg,
@@ -55,10 +67,12 @@ fun NuviofyTheme(
         onError = ObsidianBg
     )
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = NuviofyTypography,
-        shapes = NuviofyShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = NuviofyTypography,
+            shapes = NuviofyShapes,
+            content = content
+        )
+    }
 }

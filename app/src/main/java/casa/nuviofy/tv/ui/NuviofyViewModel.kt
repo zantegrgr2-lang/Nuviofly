@@ -1186,4 +1186,30 @@ class NuviofyViewModel(
         updateSettings { it.copy(accentColor = accent) }
         _uiState.update { it.copy(statusBanner = "Accent: ${accent.title}") }
     }
+
+    fun setInterfaceSize(size: casa.nuviofy.tv.data.InterfaceSize) {
+        updateSettings {
+            it.copy(
+                interfaceSize = size,
+                textScalePct = size.scalePct,
+                componentScalePct = size.scalePct
+            )
+        }
+        _uiState.update { it.copy(statusBanner = "Interface size: ${size.percentLabel}") }
+    }
+
+    fun setTextAndComponentScale(textScalePct: Int, componentScalePct: Int) {
+        val textClamped = textScalePct.coerceIn(85, 150)
+        val compClamped = componentScalePct.coerceIn(85, 135)
+        updateSettings { current ->
+            val matched = casa.nuviofy.tv.data.InterfaceSize.entries.firstOrNull {
+                it.scalePct == textClamped && it.scalePct == compClamped
+            } ?: current.interfaceSize
+            current.copy(
+                interfaceSize = matched,
+                textScalePct = textClamped,
+                componentScalePct = compClamped
+            )
+        }
+    }
 }

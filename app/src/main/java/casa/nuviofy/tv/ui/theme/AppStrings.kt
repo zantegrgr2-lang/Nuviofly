@@ -2,6 +2,8 @@ package casa.nuviofy.tv.ui.theme
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import casa.nuviofy.tv.data.AppLanguage
+import casa.nuviofy.tv.data.InterfacePreference
+import casa.nuviofy.tv.data.InterfaceSize
 import casa.nuviofy.tv.data.SubtitleLanguages
 import java.util.Locale
 
@@ -120,6 +122,17 @@ data class AppStrings(
     val homeLayoutLabel: String,
     val homeLayoutDesc: String,
     val interfaceModeLabel: String,
+    val interfaceSizeLabel: String,
+    val interfaceSizeDesc: String,
+    val textScaleLabel: String,
+    val textScaleDesc: String,
+    val componentScaleLabel: String,
+    val componentScaleDesc: String,
+    val scalePreviewLabel: String,
+    val scalePreviewSampleTitle: String,
+    val scalePreviewSampleMeta: String,
+    val customLabel: String,
+    val resetScaleLabel: String,
     val addonsSourcesTitle: String,
     val manageAddonsCount: (Int) -> String,
     val noExternalAddonsYet: String,
@@ -172,6 +185,23 @@ fun AppStrings.localizedLanguageName(englishName: String): String {
         "Ukrainian" -> "Ουκρανικά"
         "Romanian" -> "Ρουμανικά"
         else -> englishName
+    }
+}
+
+fun AppStrings.interfaceSizeTitle(size: InterfaceSize): String = when (size) {
+    InterfaceSize.COMPACT -> if (isGreek) "Συμπαγές (${size.percentLabel})" else "Compact (${size.percentLabel})"
+    InterfaceSize.STANDARD -> if (isGreek) "Κανονικό (${size.percentLabel})" else "Standard (${size.percentLabel})"
+    InterfaceSize.LARGE -> if (isGreek) "Μεγάλο (${size.percentLabel})" else "Large (${size.percentLabel})"
+    InterfaceSize.EXTRA_LARGE -> if (isGreek) "TV / XL (${size.percentLabel})" else "TV / XL (${size.percentLabel})"
+}
+
+fun AppStrings.interfaceModeTitle(pref: InterfacePreference): String = if (!isGreek) {
+    pref.label
+} else {
+    when (pref) {
+        InterfacePreference.AUTO -> "Αυτόματο"
+        InterfacePreference.TV -> "TV / Οριζόντια"
+        InterfacePreference.MOBILE -> "Κινητό"
     }
 }
 
@@ -282,6 +312,17 @@ fun englishStrings() = AppStrings(
     homeLayoutLabel = "Home layout (5 styles)",
     homeLayoutDesc = "Preview and pick how your home catalog is arranged.",
     interfaceModeLabel = "Interface mode",
+    interfaceSizeLabel = "Interface size",
+    interfaceSizeDesc = "Quick presets for overall UI, cards, and text scale.",
+    textScaleLabel = "Text scale",
+    textScaleDesc = "Resize titles, descriptions, and badges independently",
+    componentScaleLabel = "Component scale",
+    componentScaleDesc = "Resize cards, buttons, chips, and spacing",
+    scalePreviewLabel = "Live scale preview",
+    scalePreviewSampleTitle = "Dune: Part Two",
+    scalePreviewSampleMeta = "2024 • 2h 46m • 4K HDR",
+    customLabel = "Custom",
+    resetScaleLabel = "Reset",
     addonsSourcesTitle = "Stremio Add-ons & Sources",
     manageAddonsCount = { n -> "Manage Stremio Add-ons ($n)" },
     noExternalAddonsYet = "No external Stremio add-ons or M3U playlists added yet.",
@@ -406,6 +447,17 @@ fun greekStrings() = AppStrings(
     homeLayoutLabel = "Διάταξη αρχικής (5 στυλ)",
     homeLayoutDesc = "Δείτε και επιλέξτε τη διάταξη του καταλόγου.",
     interfaceModeLabel = "Λειτουργία διεπαφής",
+    interfaceSizeLabel = "Μέγεθος διεπαφής",
+    interfaceSizeDesc = "Γρήγορες επιλογές για το συνολικό μέγεθος μενού και κειμένου.",
+    textScaleLabel = "Κλίμακα κειμένου",
+    textScaleDesc = "Ανεξάρτητο μέγεθος τίτλων, περιγραφών και ετικετών",
+    componentScaleLabel = "Κλίμακα στοιχείων",
+    componentScaleDesc = "Μέγεθος καρτών, κουμπιών, ετικετών και αποστάσεων",
+    scalePreviewLabel = "Προεπισκόπηση κλίμακας",
+    scalePreviewSampleTitle = "Dune: Μέρος Δεύτερο",
+    scalePreviewSampleMeta = "2024 • 2ω 46λ • 4K HDR",
+    customLabel = "Προσαρμ.",
+    resetScaleLabel = "Επαναφορά",
     addonsSourcesTitle = "Πρόσθετα Stremio & Πηγές",
     manageAddonsCount = { n -> "Διαχείριση προσθέτων ($n)" },
     noExternalAddonsYet = "Δεν έχουν προστεθεί πρόσθετα Stremio ή λίστες M3U.",

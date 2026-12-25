@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -21,15 +24,30 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,14 +56,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import casa.nuviofy.tv.data.AccentColor
 import casa.nuviofy.tv.data.HomeLayout
+import casa.nuviofy.tv.data.InterfaceSize
 import casa.nuviofy.tv.ui.theme.CinemaGold
 import casa.nuviofy.tv.ui.theme.DiscoverRose
 import casa.nuviofy.tv.ui.theme.IceSecondary
+import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianCardHigh
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
@@ -54,6 +78,7 @@ import casa.nuviofy.tv.ui.theme.ObsidianSurfaceVariant
 import casa.nuviofy.tv.ui.theme.TextMuted
 import casa.nuviofy.tv.ui.theme.TextPrimary
 import casa.nuviofy.tv.ui.theme.TextSecondary
+import casa.nuviofy.tv.ui.theme.interfaceSizeTitle
 import casa.nuviofy.tv.ui.theme.paletteFor
 
 @Composable
@@ -113,6 +138,308 @@ fun AccentColorPickerRow(
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                     ),
                     color = if (selected) palette.primary else TextSecondary
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun InterfaceSizePickerRow(
+    currentSize: InterfaceSize?,
+    onSelect: (InterfaceSize) -> Unit,
+    testTagPrefix: String = "interface_size",
+    modifier: Modifier = Modifier
+) {
+    val str = LocalAppStrings.current
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        InterfaceSize.entries.forEach { size ->
+            val selected = size == currentSize
+            FilterChip(
+                selected = selected,
+                onClick = { onSelect(size) },
+                label = { Text(str.interfaceSizeTitle(size)) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = ObsidianBg
+                ),
+                modifier = Modifier.testTag("${testTagPrefix}_${size.name.lowercase()}")
+            )
+        }
+    }
+}
+
+@Composable
+fun TextAndComponentScaleSection(
+    matchingPreset: InterfaceSize?,
+    textScalePct: Int,
+    componentScalePct: Int,
+    onSelectPreset: (InterfaceSize) -> Unit,
+    onUpdateScale: (textPct: Int, componentPct: Int) -> Unit,
+    showPreview: Boolean = true,
+    testTagPrefix: String = "settings"
+) {
+    val str = LocalAppStrings.current
+    val accent = MaterialTheme.colorScheme.primary
+    var draftTextPct by remember(textScalePct) { mutableFloatStateOf(textScalePct.toFloat()) }
+    var draftCompPct by remember(componentScalePct) { mutableFloatStateOf(componentScalePct.toFloat()) }
+    val displayTextPct = draftTextPct.roundToInt().coerceIn(85, 150)
+    val displayCompPct = draftCompPct.roundToInt().coerceIn(85, 135)
+    val isCustomized = displayTextPct != 100 || displayCompPct != 100
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        InterfaceSizePickerRow(
+            currentSize = matchingPreset,
+            onSelect = onSelectPreset,
+            testTagPrefix = "${testTagPrefix}_interface_size"
+        )
+
+        ScaleSliderControl(
+            title = str.textScaleLabel,
+            description = str.textScaleDesc,
+            valuePct = displayTextPct,
+            valueRange = 85f..150f,
+            onValueChange = { next ->
+                draftTextPct = next
+                onUpdateScale(next.roundToInt().coerceIn(85, 150), componentScalePct)
+            },
+            onValueChangeFinished = {},
+            onStep = { delta ->
+                val next = (displayTextPct + delta).coerceIn(85, 150)
+                draftTextPct = next.toFloat()
+                onUpdateScale(next, componentScalePct)
+            },
+            testTagPrefix = "${testTagPrefix}_text_scale"
+        )
+
+        ScaleSliderControl(
+            title = str.componentScaleLabel,
+            description = str.componentScaleDesc,
+            valuePct = displayCompPct,
+            valueRange = 85f..135f,
+            onValueChange = { next ->
+                draftCompPct = next
+            },
+            onValueChangeFinished = {
+                onUpdateScale(textScalePct, draftCompPct.roundToInt().coerceIn(85, 135))
+            },
+            onStep = { delta ->
+                val next = (displayCompPct + delta).coerceIn(85, 135)
+                draftCompPct = next.toFloat()
+                onUpdateScale(textScalePct, next)
+            },
+            testTagPrefix = "${testTagPrefix}_component_scale"
+        )
+
+        if (isCustomized) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (matchingPreset == null) {
+                        "${str.customLabel}: ${displayTextPct}% / ${displayCompPct}%"
+                    } else {
+                        "${str.interfaceSizeTitle(matchingPreset)}"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = IceSecondary
+                )
+                TextButton(
+                    onClick = {
+                        draftTextPct = 100f
+                        draftCompPct = 100f
+                        onSelectPreset(InterfaceSize.STANDARD)
+                    },
+                    modifier = Modifier.testTag("${testTagPrefix}_scale_reset_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.RestartAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(str.resetScaleLabel)
+                }
+            }
+        }
+
+        if (showPreview) {
+            val currentDensity = LocalDensity.current
+            val committedTextScale = textScalePct.coerceIn(85, 150) / 100f
+            val committedCompScale = componentScalePct.coerceIn(85, 135) / 100f
+            val draftTextScale = displayTextPct / 100f
+            val draftCompScale = displayCompPct / 100f
+            val compRatio = draftCompScale / committedCompScale
+            val textRatio = draftTextScale / committedTextScale
+            val previewDensity = Density(
+                density = currentDensity.density * compRatio,
+                fontScale = currentDensity.fontScale * (textRatio / compRatio)
+            )
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = ObsidianBg.copy(alpha = 0.72f),
+                border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "${str.scalePreviewLabel} • ${displayTextPct}% / ${displayCompPct}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = IceSecondary
+                    )
+                    CompositionLocalProvider(LocalDensity provides previewDensity) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = ObsidianCardHigh,
+                            border = BorderStroke(0.75.dp, accent.copy(alpha = 0.35f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = str.scalePreviewSampleTitle,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = str.scalePreviewSampleMeta,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = accent
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.PlayArrow,
+                                            contentDescription = null,
+                                            tint = ObsidianBg,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = str.play,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = ObsidianBg
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScaleSliderControl(
+    title: String,
+    description: String,
+    valuePct: Int,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    onStep: (Int) -> Unit,
+    testTagPrefix: String
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary
+            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = "$valuePct%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                )
+            }
+        }
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = TextMuted
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = { onStep(-5) },
+                enabled = valuePct > valueRange.start.roundToInt(),
+                modifier = Modifier.testTag("${testTagPrefix}_decrease")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Remove,
+                    contentDescription = "Decrease $title",
+                    tint = TextPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Slider(
+                value = valuePct.toFloat().coerceIn(valueRange.start, valueRange.endInclusive),
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                valueRange = valueRange,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("${testTagPrefix}_slider")
+            )
+            IconButton(
+                onClick = { onStep(5) },
+                enabled = valuePct < valueRange.endInclusive.roundToInt(),
+                modifier = Modifier.testTag("${testTagPrefix}_increase")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Increase $title",
+                    tint = TextPrimary,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -222,10 +549,16 @@ fun LayoutPreviewThumbnail(
 fun LayoutSwitcherSheet(
     currentLayout: HomeLayout,
     currentAccent: AccentColor,
+    currentInterfaceSize: InterfaceSize? = InterfaceSize.STANDARD,
+    textScalePct: Int = 100,
+    componentScalePct: Int = 100,
     onSelectLayout: (HomeLayout) -> Unit,
     onSelectAccent: (AccentColor) -> Unit,
+    onSelectInterfaceSize: (InterfaceSize) -> Unit = {},
+    onUpdateScale: (Int, Int) -> Unit = { _, _ -> },
     onDismiss: () -> Unit
 ) {
+    val str = LocalAppStrings.current
     val activeAccent = MaterialTheme.colorScheme.primary
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -240,18 +573,22 @@ fun LayoutSwitcherSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Appearance & Layout",
+                text = str.appearanceTitle,
                 style = MaterialTheme.typography.headlineMedium,
                 color = TextPrimary
             )
             Text(
-                text = "Pick from 7 accent colors and 5 distinct home layouts.",
+                text = if (str.isGreek) {
+                    "Επιλέξτε παλέτα χρωμάτων, κλίμακα κειμένου/στοιχείων και διάταξη."
+                } else {
+                    "Pick accent colors, text & component scale, and home layouts."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = TextMuted
             )
 
             Text(
-                text = "Accent Color (${currentAccent.title})",
+                text = "${str.accentColorLabel} (${currentAccent.title})",
                 style = MaterialTheme.typography.titleMedium,
                 color = activeAccent
             )
@@ -262,7 +599,23 @@ fun LayoutSwitcherSheet(
 
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Home Layout",
+                text = "${str.interfaceSizeLabel} (${textScalePct}% / ${componentScalePct}%)",
+                style = MaterialTheme.typography.titleMedium,
+                color = activeAccent
+            )
+            TextAndComponentScaleSection(
+                matchingPreset = currentInterfaceSize,
+                textScalePct = textScalePct,
+                componentScalePct = componentScalePct,
+                onSelectPreset = onSelectInterfaceSize,
+                onUpdateScale = onUpdateScale,
+                showPreview = false,
+                testTagPrefix = "sheet"
+            )
+
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = str.homeLayoutLabel,
                 style = MaterialTheme.typography.titleMedium,
                 color = activeAccent
             )

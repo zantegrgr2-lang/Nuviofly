@@ -12,6 +12,15 @@ enum class InterfacePreference(val code: Int, val label: String) {
     MOBILE(1, "Mobile")
 }
 
+enum class InterfaceSize(val code: Int, val scale: Float, val percentLabel: String) {
+    COMPACT(0, 0.90f, "90%"),
+    STANDARD(1, 1.00f, "100%"),
+    LARGE(2, 1.12f, "112%"),
+    EXTRA_LARGE(3, 1.25f, "125%");
+
+    val scalePct: Int get() = kotlin.math.round(scale * 100f).toInt()
+}
+
 enum class AppLanguage(val code: Int, val tag: String, val label: String) {
     AUTO(0, "auto", "Auto"),
     ENGLISH(1, "en", "English"),
@@ -282,10 +291,18 @@ data class AppSettings(
     val secondarySubtitleLang: String = SubtitleLanguages.OFF,
     val appLanguage: AppLanguage = AppLanguage.AUTO,
     val interfacePreference: InterfacePreference = InterfacePreference.AUTO,
+    val interfaceSize: InterfaceSize = InterfaceSize.STANDARD,
+    val textScalePct: Int = 100,
+    val componentScalePct: Int = 100,
     val homeLayout: HomeLayout = HomeLayout.CINEMATIC,
     val accentColor: AccentColor = AccentColor.VIOLET,
     val tmdbApiKey: String = ""
-)
+) {
+    fun matchingInterfaceSizePreset(): InterfaceSize? =
+        InterfaceSize.entries.firstOrNull {
+            it.scalePct == textScalePct && it.scalePct == componentScalePct
+        }
+}
 
 const val NUVIO_DEFAULT_SERVER_URL = "https://api.nuvio.tv"
 const val NUVIO_TV_LINK_WEB_URL = "https://nuvio.tv/tv-login"

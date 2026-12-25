@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -75,6 +77,7 @@ import casa.nuviofy.tv.ui.NuviofyUiState
 import casa.nuviofy.tv.ui.components.AccentColorPickerRow
 import casa.nuviofy.tv.ui.components.LayoutPreviewThumbnail
 import casa.nuviofy.tv.ui.components.PlasmaLoader
+import casa.nuviofy.tv.ui.components.TextAndComponentScaleSection
 import casa.nuviofy.tv.ui.theme.ErrorCoral
 import casa.nuviofy.tv.ui.theme.IceSecondary
 import casa.nuviofy.tv.ui.theme.LiveEmerald
@@ -86,6 +89,7 @@ import casa.nuviofy.tv.ui.theme.ObsidianSurfaceVariant
 import casa.nuviofy.tv.ui.theme.TextMuted
 import casa.nuviofy.tv.ui.theme.TextPrimary
 import casa.nuviofy.tv.ui.theme.TextSecondary
+import casa.nuviofy.tv.ui.theme.interfaceModeTitle
 import casa.nuviofy.tv.ui.theme.localizedLanguageName
 import java.util.Locale
 
@@ -95,7 +99,7 @@ private enum class LanguagePickerTarget {
     AUDIO
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     state: NuviofyUiState,
@@ -172,7 +176,10 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         AppLanguage.entries.forEach { lang ->
                             val selected = s.appLanguage == lang
                             FilterChip(
@@ -480,17 +487,69 @@ fun SettingsScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(str.interfaceSizeLabel, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(
+                            text = "${s.textScalePct}% / ${s.componentScalePct}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = IceSecondary
+                        )
+                    }
+                    Text(
+                        text = str.interfaceSizeDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
+                    )
+                    TextAndComponentScaleSection(
+                        matchingPreset = s.matchingInterfaceSizePreset(),
+                        textScalePct = s.textScalePct,
+                        componentScalePct = s.componentScalePct,
+                        onSelectPreset = { size ->
+                            onUpdateSettings {
+                                it.copy(
+                                    interfaceSize = size,
+                                    textScalePct = size.scalePct,
+                                    componentScalePct = size.scalePct
+                                )
+                            }
+                        },
+                        onUpdateScale = { nextText, nextComp ->
+                            onUpdateSettings { current ->
+                                val matched = casa.nuviofy.tv.data.InterfaceSize.entries.firstOrNull {
+                                    it.scalePct == nextText && it.scalePct == nextComp
+                                } ?: current.interfaceSize
+                                current.copy(
+                                    interfaceSize = matched,
+                                    textScalePct = nextText,
+                                    componentScalePct = nextComp
+                                )
+                            }
+                        },
+                        showPreview = true,
+                        testTagPrefix = "settings"
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(str.interfaceModeLabel, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         InterfacePreference.entries.forEach { pref ->
                             FilterChip(
                                 selected = s.interfacePreference == pref,
                                 onClick = { onUpdateSettings { it.copy(interfacePreference = pref) } },
-                                label = { Text(pref.label) },
+                                label = { Text(str.interfaceModeTitle(pref)) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                                     selectedLabelColor = ObsidianBg
-                                )
+                                ),
+                                modifier = Modifier.testTag("settings_interface_mode_${pref.name.lowercase()}")
                             )
                         }
                     }

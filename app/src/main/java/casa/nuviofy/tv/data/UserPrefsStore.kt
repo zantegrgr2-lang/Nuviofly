@@ -48,6 +48,9 @@ class UserPrefsStore(private val context: Context) {
         val SUB_SECONDARY_LANG = stringPreferencesKey("sub_secondary_lang")
         val APP_LANGUAGE = intPreferencesKey("app_language")
         val INTERFACE_MODE = intPreferencesKey("interface_mode")
+        val INTERFACE_SIZE = intPreferencesKey("interface_size")
+        val TEXT_SCALE_PCT = intPreferencesKey("text_scale_pct")
+        val COMPONENT_SCALE_PCT = intPreferencesKey("component_scale_pct")
         val HOME_LAYOUT = intPreferencesKey("home_layout")
         val ACCENT_COLOR = intPreferencesKey("accent_color")
         val TMDB_KEY = stringPreferencesKey("tmdb_key")
@@ -73,6 +76,10 @@ class UserPrefsStore(private val context: Context) {
 
         val modeCode = p[Keys.INTERFACE_MODE] ?: InterfacePreference.AUTO.code
         val mode = InterfacePreference.entries.firstOrNull { it.code == modeCode } ?: InterfacePreference.AUTO
+        val sizeCode = p[Keys.INTERFACE_SIZE] ?: InterfaceSize.STANDARD.code
+        val interfaceSize = InterfaceSize.entries.firstOrNull { it.code == sizeCode } ?: InterfaceSize.STANDARD
+        val textScalePct = (p[Keys.TEXT_SCALE_PCT] ?: interfaceSize.scalePct).coerceIn(85, 150)
+        val componentScalePct = (p[Keys.COMPONENT_SCALE_PCT] ?: interfaceSize.scalePct).coerceIn(85, 135)
         val layoutCode = p[Keys.HOME_LAYOUT] ?: HomeLayout.CINEMATIC.code
         val layout = HomeLayout.entries.firstOrNull { it.code == layoutCode } ?: HomeLayout.CINEMATIC
         val accentCode = p[Keys.ACCENT_COLOR] ?: AccentColor.VIOLET.code
@@ -102,6 +109,9 @@ class UserPrefsStore(private val context: Context) {
                 secondarySubtitleLang = p[Keys.SUB_SECONDARY_LANG] ?: SubtitleLanguages.OFF,
                 appLanguage = appLang,
                 interfacePreference = mode,
+                interfaceSize = interfaceSize,
+                textScalePct = textScalePct,
+                componentScalePct = componentScalePct,
                 homeLayout = layout,
                 accentColor = accent,
                 tmdbApiKey = p[Keys.TMDB_KEY].orEmpty()
@@ -149,6 +159,9 @@ class UserPrefsStore(private val context: Context) {
             p[Keys.SUB_SECONDARY_LANG] = settings.secondarySubtitleLang
             p[Keys.APP_LANGUAGE] = settings.appLanguage.code
             p[Keys.INTERFACE_MODE] = settings.interfacePreference.code
+            p[Keys.INTERFACE_SIZE] = settings.interfaceSize.code
+            p[Keys.TEXT_SCALE_PCT] = settings.textScalePct.coerceIn(85, 150)
+            p[Keys.COMPONENT_SCALE_PCT] = settings.componentScalePct.coerceIn(85, 135)
             p[Keys.HOME_LAYOUT] = settings.homeLayout.code
             p[Keys.ACCENT_COLOR] = settings.accentColor.code
             p[Keys.TMDB_KEY] = settings.tmdbApiKey

@@ -62,6 +62,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import casa.nuviofy.tv.data.AddonAndPlaylistClient
 import casa.nuviofy.tv.data.AssetCatalogRepository
+import casa.nuviofy.tv.data.InterfacePreference
 import casa.nuviofy.tv.data.UserPrefsStore
 import casa.nuviofy.tv.data.UserRating
 import casa.nuviofy.tv.ui.NuviofyUiState
@@ -157,7 +158,11 @@ private fun AppContent() {
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
 
-    NuviofyTheme(accentColor = state.settings.accentColor) {
+    NuviofyTheme(
+        accentColor = state.settings.accentColor,
+        textScalePct = state.settings.textScalePct,
+        componentScalePct = state.settings.componentScalePct
+    ) {
         CompositionLocalProvider(LocalAppStrings provides stringsFor(state.settings.appLanguage)) {
             NuviofyRoot(
                 vm = vm,
@@ -204,7 +209,11 @@ private fun NuviofyRoot(
             .fillMaxSize()
             .background(ObsidianBg)
     ) {
-        val useRail = maxWidth >= 600.dp
+        val useRail = when (state.settings.interfacePreference) {
+            InterfacePreference.TV -> true
+            InterfacePreference.MOBILE -> false
+            InterfacePreference.AUTO -> maxWidth >= 600.dp
+        }
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (useRail && showChrome) {
@@ -261,6 +270,8 @@ private fun NuviofyRoot(
                             onOpenCollection = { col -> navController.navigate(CollectionRoute(col.id)) },
                             onSelectLayout = { layout -> vm.setHomeLayout(layout) },
                             onSelectAccent = { accent -> vm.setAccentColor(accent) },
+                            onSelectInterfaceSize = { size -> vm.setInterfaceSize(size) },
+                            onUpdateScale = { textPct, compPct -> vm.setTextAndComponentScale(textPct, compPct) },
                             onOpenSettings = {
                                 navController.navigate(SettingsRoute) {
                                     popUpTo(navController.graph.findStartDestination().id) {
