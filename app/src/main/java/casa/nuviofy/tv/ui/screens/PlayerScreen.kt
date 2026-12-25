@@ -93,6 +93,7 @@ import casa.nuviofy.tv.player.GanhoAudioProcessor
 import casa.nuviofy.tv.player.GanhoMath
 import casa.nuviofy.tv.player.LiveWindowRecovery
 import casa.nuviofy.tv.player.TipoMidia
+import casa.nuviofy.tv.ui.components.OnScreenClockPill
 import casa.nuviofy.tv.ui.components.PlasmaLoader
 import casa.nuviofy.tv.ui.theme.ErrorCoral
 import casa.nuviofy.tv.ui.theme.IceSecondary
@@ -137,6 +138,7 @@ fun PlayerScreen(
     initialVolumePct: Int,
     downmixToStereo: Boolean,
     reduceMotion: Boolean,
+    showOnScreenClock: Boolean = true,
     onClose: (Long, Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -492,6 +494,16 @@ fun PlayerScreen(
             }
         }
 
+        if (showOnScreenClock && !controlsVisible) {
+            OnScreenClockPill(
+                subtle = true,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 14.dp, end = 16.dp)
+            )
+        }
+
         // Glass controls overlay
         AnimatedVisibility(
             visible = controlsVisible,
@@ -563,6 +575,9 @@ fun PlayerScreen(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
+                    }
+                    if (showOnScreenClock) {
+                        OnScreenClockPill()
                     }
                     val hasActiveSub = !subtitlesDisabled && subtitleTrackOptions.any { it.isSelected }
                     Surface(

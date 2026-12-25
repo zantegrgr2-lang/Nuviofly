@@ -2,6 +2,7 @@ package casa.nuviofy.tv.ui.theme
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import casa.nuviofy.tv.data.AppLanguage
+import casa.nuviofy.tv.data.ClockFormat
 import casa.nuviofy.tv.data.InterfacePreference
 import casa.nuviofy.tv.data.InterfaceSize
 import casa.nuviofy.tv.data.SubtitleLanguages
@@ -133,6 +134,10 @@ data class AppStrings(
     val scalePreviewSampleMeta: String,
     val customLabel: String,
     val resetScaleLabel: String,
+    val onScreenClockTitle: String,
+    val onScreenClockDesc: String,
+    val clockFormatLabel: String,
+    val clockFormatDesc: String,
     val addonsSourcesTitle: String,
     val manageAddonsCount: (Int) -> String,
     val noExternalAddonsYet: String,
@@ -203,6 +208,14 @@ fun AppStrings.interfaceModeTitle(pref: InterfacePreference): String = if (!isGr
         InterfacePreference.TV -> "TV / Οριζόντια"
         InterfacePreference.MOBILE -> "Κινητό"
     }
+}
+
+fun AppStrings.clockFormatTitle(format: ClockFormat): String = when (format) {
+    ClockFormat.AUTO -> if (isGreek) "Αυτόματο" else "Auto"
+    ClockFormat.HOUR_24 -> if (isGreek) "24ωρο" else "24-hour"
+    ClockFormat.HOUR_12 -> if (isGreek) "12ωρο (AM/PM)" else "12-hour (AM/PM)"
+    ClockFormat.HOUR_24_SECONDS -> if (isGreek) "24ωρο + δευτ." else "24-hour + sec"
+    ClockFormat.HOUR_12_SECONDS -> if (isGreek) "12ωρο + δευτ." else "12-hour + sec"
 }
 
 fun englishStrings() = AppStrings(
@@ -323,6 +336,10 @@ fun englishStrings() = AppStrings(
     scalePreviewSampleMeta = "2024 • 2h 46m • 4K HDR",
     customLabel = "Custom",
     resetScaleLabel = "Reset",
+    onScreenClockTitle = "Clock on screen",
+    onScreenClockDesc = "Show current time overlay on Home, TV rail, and video player",
+    clockFormatLabel = "Clock format",
+    clockFormatDesc = "Choose 12-hour, 24-hour, or seconds display",
     addonsSourcesTitle = "Stremio Add-ons & Sources",
     manageAddonsCount = { n -> "Manage Stremio Add-ons ($n)" },
     noExternalAddonsYet = "No external Stremio add-ons or M3U playlists added yet.",
@@ -458,6 +475,10 @@ fun greekStrings() = AppStrings(
     scalePreviewSampleMeta = "2024 • 2ω 46λ • 4K HDR",
     customLabel = "Προσαρμ.",
     resetScaleLabel = "Επαναφορά",
+    onScreenClockTitle = "Ρολόι στην οθόνη",
+    onScreenClockDesc = "Εμφάνιση ώρας στην Αρχική, στο μενού TV και στον player",
+    clockFormatLabel = "Μορφή ώρας",
+    clockFormatDesc = "Επιλέξτε 12ωρη, 24ωρη μορφή ή εμφάνιση δευτερολέπτων",
     addonsSourcesTitle = "Πρόσθετα Stremio & Πηγές",
     manageAddonsCount = { n -> "Διαχείριση προσθέτων ($n)" },
     noExternalAddonsYet = "Δεν έχουν προστεθεί πρόσθετα Stremio ή λίστες M3U.",

@@ -1212,4 +1212,12 @@ class NuviofyViewModel(
             )
         }
     }
+
+    fun setShowOnScreenClock(enabled: Boolean) {
+        updateSettings { it.copy(showOnScreenClock = enabled) }
+    }
+
+    fun setClockFormat(format: casa.nuviofy.tv.data.ClockFormat) {
+        updateSettings { it.copy(clockFormat = format) }
+    }
 }

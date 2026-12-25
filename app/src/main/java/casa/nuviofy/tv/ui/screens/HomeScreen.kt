@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import casa.nuviofy.tv.data.AccentColor
+import casa.nuviofy.tv.data.ClockFormat
 import casa.nuviofy.tv.data.HomeLayout
 import casa.nuviofy.tv.data.InterfaceSize
 import casa.nuviofy.tv.data.MediaCollection
@@ -68,6 +69,7 @@ import casa.nuviofy.tv.ui.NuviofyUiState
 import casa.nuviofy.tv.ui.components.EditorialCollectionCard
 import casa.nuviofy.tv.ui.components.LayoutSwitcherSheet
 import casa.nuviofy.tv.ui.components.MediaWideCard
+import casa.nuviofy.tv.ui.components.OnScreenClockPill
 import casa.nuviofy.tv.ui.components.PlasmaLoader
 import casa.nuviofy.tv.ui.components.ScorePill
 import casa.nuviofy.tv.ui.components.SectionHeader
@@ -93,6 +95,8 @@ fun HomeScreen(
     onSelectAccent: (AccentColor) -> Unit,
     onSelectInterfaceSize: (InterfaceSize) -> Unit = {},
     onUpdateScale: (Int, Int) -> Unit = { _, _ -> },
+    onToggleClock: (Boolean) -> Unit = {},
+    onSelectClockFormat: (ClockFormat) -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenAddons: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -185,40 +189,48 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier
-                    .height(48.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenSettings)
-                    .testTag("home_brand_badge"),
-                shape = CircleShape,
-                color = ObsidianSurface.copy(alpha = 0.78f),
-                border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Surface(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onOpenSettings)
+                        .testTag("home_brand_badge"),
+                    shape = CircleShape,
+                    color = ObsidianSurface.copy(alpha = 0.78f),
+                    border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (state.nuvioSession?.isSignedIn == true) {
-                                    LiveEmerald
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                }
-                            )
-                    )
-                    Text(
-                        text = "NUVIOFY",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = TextPrimary
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (state.nuvioSession?.isSignedIn == true) {
+                                        LiveEmerald
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+                                )
+                        )
+                        Text(
+                            text = "NUVIOFY",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = TextPrimary
+                        )
+                    }
+                }
+                if (state.settings.showOnScreenClock) {
+                    OnScreenClockPill()
                 }
             }
 
@@ -301,10 +313,14 @@ fun HomeScreen(
             currentInterfaceSize = state.settings.matchingInterfaceSizePreset(),
             textScalePct = state.settings.textScalePct,
             componentScalePct = state.settings.componentScalePct,
+            showOnScreenClock = state.settings.showOnScreenClock,
+            clockFormat = state.settings.clockFormat,
             onSelectLayout = onSelectLayout,
             onSelectAccent = onSelectAccent,
             onSelectInterfaceSize = onSelectInterfaceSize,
             onUpdateScale = onUpdateScale,
+            onToggleClock = onToggleClock,
+            onSelectClockFormat = onSelectClockFormat,
             onDismiss = { showLayoutSheet = false }
         )
     }

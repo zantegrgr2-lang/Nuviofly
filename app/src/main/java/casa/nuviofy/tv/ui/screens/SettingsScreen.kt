@@ -1,5 +1,6 @@
 package casa.nuviofy.tv.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +76,9 @@ import casa.nuviofy.tv.data.SubtitleLanguages
 import casa.nuviofy.tv.player.GanhoMath
 import casa.nuviofy.tv.ui.NuviofyUiState
 import casa.nuviofy.tv.ui.components.AccentColorPickerRow
+import casa.nuviofy.tv.ui.components.ClockFormatPickerRow
 import casa.nuviofy.tv.ui.components.LayoutPreviewThumbnail
+import casa.nuviofy.tv.ui.components.OnScreenClockPill
 import casa.nuviofy.tv.ui.components.PlasmaLoader
 import casa.nuviofy.tv.ui.components.TextAndComponentScaleSection
 import casa.nuviofy.tv.ui.theme.ErrorCoral
@@ -125,17 +128,26 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Column {
-                Text(
-                    text = str.settingsTitle,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = TextPrimary
-                )
-                Text(
-                    text = str.settingsSubtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = str.settingsTitle,
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = str.settingsSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
+                    )
+                }
+                if (s.showOnScreenClock) {
+                    OnScreenClockPill()
+                }
             }
         }
 
@@ -428,6 +440,30 @@ fun SettingsScreen(
                     checked = s.reduceMotion,
                     onCheckedChange = { checked -> onUpdateSettings { it.copy(reduceMotion = checked) } }
                 )
+
+                SettingsToggleRow(
+                    title = str.onScreenClockTitle,
+                    subtitle = str.onScreenClockDesc,
+                    checked = s.showOnScreenClock,
+                    onCheckedChange = { checked -> onUpdateSettings { it.copy(showOnScreenClock = checked) } },
+                    switchModifier = Modifier.testTag("settings_clock_toggle")
+                )
+
+                AnimatedVisibility(visible = s.showOnScreenClock) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(str.clockFormatLabel, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(
+                            text = str.clockFormatDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMuted
+                        )
+                        ClockFormatPickerRow(
+                            currentFormat = s.clockFormat,
+                            onSelect = { fmt -> onUpdateSettings { it.copy(clockFormat = fmt) } },
+                            testTagPrefix = "settings_clock_format"
+                        )
+                    }
+                }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -844,7 +880,8 @@ private fun SettingsToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    switchModifier: Modifier = Modifier
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -858,6 +895,7 @@ private fun SettingsToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            modifier = switchModifier,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = ObsidianBg,
                 checkedTrackColor = MaterialTheme.colorScheme.primary

@@ -40,6 +40,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import casa.nuviofy.tv.data.AccentColor
+import casa.nuviofy.tv.data.ClockFormat
 import casa.nuviofy.tv.data.HomeLayout
 import casa.nuviofy.tv.data.InterfaceSize
 import casa.nuviofy.tv.ui.theme.CinemaGold
@@ -78,6 +81,7 @@ import casa.nuviofy.tv.ui.theme.ObsidianSurfaceVariant
 import casa.nuviofy.tv.ui.theme.TextMuted
 import casa.nuviofy.tv.ui.theme.TextPrimary
 import casa.nuviofy.tv.ui.theme.TextSecondary
+import casa.nuviofy.tv.ui.theme.clockFormatTitle
 import casa.nuviofy.tv.ui.theme.interfaceSizeTitle
 import casa.nuviofy.tv.ui.theme.paletteFor
 
@@ -169,6 +173,36 @@ fun InterfaceSizePickerRow(
                     selectedLabelColor = ObsidianBg
                 ),
                 modifier = Modifier.testTag("${testTagPrefix}_${size.name.lowercase()}")
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ClockFormatPickerRow(
+    currentFormat: ClockFormat,
+    onSelect: (ClockFormat) -> Unit,
+    testTagPrefix: String = "clock_format",
+    modifier: Modifier = Modifier
+) {
+    val str = LocalAppStrings.current
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ClockFormat.entries.forEach { format ->
+            val selected = format == currentFormat
+            FilterChip(
+                selected = selected,
+                onClick = { onSelect(format) },
+                label = { Text(str.clockFormatTitle(format)) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = ObsidianBg
+                ),
+                modifier = Modifier.testTag("${testTagPrefix}_${format.name.lowercase()}")
             )
         }
     }
@@ -552,10 +586,14 @@ fun LayoutSwitcherSheet(
     currentInterfaceSize: InterfaceSize? = InterfaceSize.STANDARD,
     textScalePct: Int = 100,
     componentScalePct: Int = 100,
+    showOnScreenClock: Boolean = true,
+    clockFormat: ClockFormat = ClockFormat.AUTO,
     onSelectLayout: (HomeLayout) -> Unit,
     onSelectAccent: (AccentColor) -> Unit,
     onSelectInterfaceSize: (InterfaceSize) -> Unit = {},
     onUpdateScale: (Int, Int) -> Unit = { _, _ -> },
+    onToggleClock: (Boolean) -> Unit = {},
+    onSelectClockFormat: (ClockFormat) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val str = LocalAppStrings.current
@@ -612,6 +650,55 @@ fun LayoutSwitcherSheet(
                 showPreview = false,
                 testTagPrefix = "sheet"
             )
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = ObsidianSurfaceVariant,
+                border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = str.onScreenClockTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = str.onScreenClockDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted
+                            )
+                        }
+                        Switch(
+                            checked = showOnScreenClock,
+                            onCheckedChange = onToggleClock,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = ObsidianBg,
+                                checkedTrackColor = activeAccent
+                            ),
+                            modifier = Modifier.testTag("sheet_clock_toggle")
+                        )
+                    }
+                    if (showOnScreenClock) {
+                        ClockFormatPickerRow(
+                            currentFormat = clockFormat,
+                            onSelect = onSelectClockFormat,
+                            testTagPrefix = "sheet_clock_format"
+                        )
+                    }
+                }
+            }
 
             Spacer(Modifier.height(2.dp))
             Text(

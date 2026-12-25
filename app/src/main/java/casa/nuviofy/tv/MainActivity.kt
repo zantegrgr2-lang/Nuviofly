@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -67,6 +68,8 @@ import casa.nuviofy.tv.data.UserPrefsStore
 import casa.nuviofy.tv.data.UserRating
 import casa.nuviofy.tv.ui.NuviofyUiState
 import casa.nuviofy.tv.ui.NuviofyViewModel
+import casa.nuviofy.tv.ui.components.LocalClockFormat
+import casa.nuviofy.tv.ui.components.OnScreenClockPill
 import casa.nuviofy.tv.ui.screens.AddonsScreen
 import casa.nuviofy.tv.ui.screens.CollectionDetailScreen
 import casa.nuviofy.tv.ui.screens.DetailScreen
@@ -163,7 +166,10 @@ private fun AppContent() {
         textScalePct = state.settings.textScalePct,
         componentScalePct = state.settings.componentScalePct
     ) {
-        CompositionLocalProvider(LocalAppStrings provides stringsFor(state.settings.appLanguage)) {
+        CompositionLocalProvider(
+            LocalAppStrings provides stringsFor(state.settings.appLanguage),
+            LocalClockFormat provides state.settings.clockFormat
+        ) {
             NuviofyRoot(
                 vm = vm,
                 state = state
@@ -189,6 +195,7 @@ private fun NuviofyRoot(
             initialVolumePct = state.settings.volumeBoostPct,
             downmixToStereo = state.settings.downmixToStereo,
             reduceMotion = state.settings.reduceMotion,
+            showOnScreenClock = state.settings.showOnScreenClock,
             onClose = { pos, dur -> vm.closePlayer(pos, dur) }
         )
         return
@@ -252,6 +259,13 @@ private fun NuviofyRoot(
                             modifier = Modifier.testTag(dest.testTag)
                         )
                     }
+                    if (state.settings.showOnScreenClock) {
+                        Spacer(Modifier.weight(1f))
+                        OnScreenClockPill(
+                            compact = true,
+                            modifier = Modifier.padding(bottom = 14.dp)
+                        )
+                    }
                 }
             }
 
@@ -272,6 +286,8 @@ private fun NuviofyRoot(
                             onSelectAccent = { accent -> vm.setAccentColor(accent) },
                             onSelectInterfaceSize = { size -> vm.setInterfaceSize(size) },
                             onUpdateScale = { textPct, compPct -> vm.setTextAndComponentScale(textPct, compPct) },
+                            onToggleClock = { enabled -> vm.setShowOnScreenClock(enabled) },
+                            onSelectClockFormat = { fmt -> vm.setClockFormat(fmt) },
                             onOpenSettings = {
                                 navController.navigate(SettingsRoute) {
                                     popUpTo(navController.graph.findStartDestination().id) {

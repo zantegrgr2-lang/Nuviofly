@@ -21,6 +21,14 @@ enum class InterfaceSize(val code: Int, val scale: Float, val percentLabel: Stri
     val scalePct: Int get() = kotlin.math.round(scale * 100f).toInt()
 }
 
+enum class ClockFormat(val code: Int, val includeSeconds: Boolean) {
+    AUTO(0, false),
+    HOUR_24(1, false),
+    HOUR_12(2, false),
+    HOUR_24_SECONDS(3, true),
+    HOUR_12_SECONDS(4, true)
+}
+
 enum class AppLanguage(val code: Int, val tag: String, val label: String) {
     AUTO(0, "auto", "Auto"),
     ENGLISH(1, "en", "English"),
@@ -294,6 +302,8 @@ data class AppSettings(
     val interfaceSize: InterfaceSize = InterfaceSize.STANDARD,
     val textScalePct: Int = 100,
     val componentScalePct: Int = 100,
+    val showOnScreenClock: Boolean = true,
+    val clockFormat: ClockFormat = ClockFormat.AUTO,
     val homeLayout: HomeLayout = HomeLayout.CINEMATIC,
     val accentColor: AccentColor = AccentColor.VIOLET,
     val tmdbApiKey: String = ""

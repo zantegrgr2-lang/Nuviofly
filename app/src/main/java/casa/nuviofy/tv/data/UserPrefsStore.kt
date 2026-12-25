@@ -51,6 +51,8 @@ class UserPrefsStore(private val context: Context) {
         val INTERFACE_SIZE = intPreferencesKey("interface_size")
         val TEXT_SCALE_PCT = intPreferencesKey("text_scale_pct")
         val COMPONENT_SCALE_PCT = intPreferencesKey("component_scale_pct")
+        val SHOW_ON_SCREEN_CLOCK = booleanPreferencesKey("show_on_screen_clock")
+        val CLOCK_FORMAT = intPreferencesKey("clock_format")
         val HOME_LAYOUT = intPreferencesKey("home_layout")
         val ACCENT_COLOR = intPreferencesKey("accent_color")
         val TMDB_KEY = stringPreferencesKey("tmdb_key")
@@ -80,6 +82,8 @@ class UserPrefsStore(private val context: Context) {
         val interfaceSize = InterfaceSize.entries.firstOrNull { it.code == sizeCode } ?: InterfaceSize.STANDARD
         val textScalePct = (p[Keys.TEXT_SCALE_PCT] ?: interfaceSize.scalePct).coerceIn(85, 150)
         val componentScalePct = (p[Keys.COMPONENT_SCALE_PCT] ?: interfaceSize.scalePct).coerceIn(85, 135)
+        val clockFormatCode = p[Keys.CLOCK_FORMAT] ?: ClockFormat.AUTO.code
+        val clockFormat = ClockFormat.entries.firstOrNull { it.code == clockFormatCode } ?: ClockFormat.AUTO
         val layoutCode = p[Keys.HOME_LAYOUT] ?: HomeLayout.CINEMATIC.code
         val layout = HomeLayout.entries.firstOrNull { it.code == layoutCode } ?: HomeLayout.CINEMATIC
         val accentCode = p[Keys.ACCENT_COLOR] ?: AccentColor.VIOLET.code
@@ -112,6 +116,8 @@ class UserPrefsStore(private val context: Context) {
                 interfaceSize = interfaceSize,
                 textScalePct = textScalePct,
                 componentScalePct = componentScalePct,
+                showOnScreenClock = p[Keys.SHOW_ON_SCREEN_CLOCK] ?: true,
+                clockFormat = clockFormat,
                 homeLayout = layout,
                 accentColor = accent,
                 tmdbApiKey = p[Keys.TMDB_KEY].orEmpty()
@@ -162,6 +168,8 @@ class UserPrefsStore(private val context: Context) {
             p[Keys.INTERFACE_SIZE] = settings.interfaceSize.code
             p[Keys.TEXT_SCALE_PCT] = settings.textScalePct.coerceIn(85, 150)
             p[Keys.COMPONENT_SCALE_PCT] = settings.componentScalePct.coerceIn(85, 135)
+            p[Keys.SHOW_ON_SCREEN_CLOCK] = settings.showOnScreenClock
+            p[Keys.CLOCK_FORMAT] = settings.clockFormat.code
             p[Keys.HOME_LAYOUT] = settings.homeLayout.code
             p[Keys.ACCENT_COLOR] = settings.accentColor.code
             p[Keys.TMDB_KEY] = settings.tmdbApiKey
