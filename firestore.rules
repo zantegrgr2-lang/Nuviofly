@@ -1,0 +1,225 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             data.email is string &&
+             data.email.size() <= 160 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.volumeBoostPct is int &&
+             data.volumeBoostPct >= 0 &&
+             data.volumeBoostPct <= 200 &&
+             data.downmixToStereo is bool &&
+             data.reduceMotion is bool &&
+             data.autoplayTrailers is bool &&
+             data.preferredAudioLang is string &&
+             data.preferredAudioLang.size() >= 1 &&
+             data.preferredAudioLang.size() <= 40 &&
+             data.preferredSubtitleLang is string &&
+             data.preferredSubtitleLang.size() >= 1 &&
+             data.preferredSubtitleLang.size() <= 40 &&
+             data.interfacePreferenceCode is int &&
+             data.interfacePreferenceCode >= 0 &&
+             data.interfacePreferenceCode <= 2 &&
+             data.homeLayoutCode is int &&
+             data.homeLayoutCode >= 0 &&
+             data.homeLayoutCode <= 4 &&
+             data.accentColorCode is int &&
+             data.accentColorCode >= 0 &&
+             data.accentColorCode <= 6 &&
+             data.tmdbApiKey is string &&
+             data.tmdbApiKey.size() <= 120 &&
+             (!('lastDeviceName' in data) || (data.lastDeviceName is string && data.lastDeviceName.size() <= 80)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidLibraryEntry(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.mediaId is int &&
+             data.mediaId >= 0 &&
+             data.mediaId <= 1000000 &&
+             data.saved is bool &&
+             data.seen is bool &&
+             data.skipped is bool &&
+             data.rating is string &&
+             data.rating in ['NONE', 'DISLIKE', 'LIKE', 'LOVE'] &&
+             data.progressPositionMs is int &&
+             data.progressPositionMs >= 0 &&
+             data.progressPositionMs <= 86400000 &&
+             data.progressDurationMs is int &&
+             data.progressDurationMs >= 0 &&
+             data.progressDurationMs <= 86400000 &&
+             (!('episodeLabel' in data) || (data.episodeLabel is string && data.episodeLabel.size() <= 120)) &&
+             data.progressUpdatedAtMs is int &&
+             data.progressUpdatedAtMs >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidMediaSource(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.kind is string &&
+             data.kind in ['ADDON', 'M3U'] &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 100 &&
+             data.url is string &&
+             data.url.size() >= 4 &&
+             data.url.size() <= 500 &&
+             (!('descriptionEn' in data) || (data.descriptionEn is string && data.descriptionEn.size() <= 300)) &&
+             (!('descriptionPt' in data) || (data.descriptionPt is string && data.descriptionPt.size() <= 300)) &&
+             data.recommended is bool &&
+             data.maxConnections is int &&
+             data.maxConnections >= 1 &&
+             data.maxConnections <= 20 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'volumeBoostPct', 'downmixToStereo',
+                         'reduceMotion', 'autoplayTrailers', 'preferredAudioLang',
+                         'preferredSubtitleLang', 'interfacePreferenceCode', 'homeLayoutCode',
+                         'accentColorCode', 'tmdbApiKey', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl', 'volumeBoostPct',
+                         'downmixToStereo', 'reduceMotion', 'autoplayTrailers', 'preferredAudioLang',
+                         'preferredSubtitleLang', 'interfacePreferenceCode', 'homeLayoutCode',
+                         'accentColorCode', 'tmdbApiKey', 'lastDeviceName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'photoUrl', 'volumeBoostPct', 'downmixToStereo',
+                         'reduceMotion', 'autoplayTrailers', 'preferredAudioLang',
+                         'preferredSubtitleLang', 'interfacePreferenceCode', 'homeLayoutCode',
+                         'accentColorCode', 'tmdbApiKey', 'lastDeviceName', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /library/{mediaKey} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(mediaKey);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(mediaKey) &&
+                         incoming().keys().hasAll([
+                           'userId', 'mediaId', 'saved', 'seen', 'skipped', 'rating',
+                           'progressPositionMs', 'progressDurationMs', 'progressUpdatedAtMs',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'mediaId', 'saved', 'seen', 'skipped', 'rating',
+                           'progressPositionMs', 'progressDurationMs', 'episodeLabel',
+                           'progressUpdatedAtMs', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLibraryEntry(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(mediaKey) &&
+                         isValidLibraryEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().mediaId == existing().mediaId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'saved', 'seen', 'skipped', 'rating', 'progressPositionMs',
+                           'progressDurationMs', 'episodeLabel', 'progressUpdatedAtMs', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(mediaKey);
+      }
+
+      match /sources/{sourceId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(sourceId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(sourceId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'kind', 'name', 'url', 'recommended',
+                           'maxConnections', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'kind', 'name', 'url', 'descriptionEn',
+                           'descriptionPt', 'recommended', 'maxConnections',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMediaSource(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(sourceId) &&
+                         isValidMediaSource(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().kind == existing().kind &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'url', 'descriptionEn', 'descriptionPt',
+                           'recommended', 'maxConnections', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(sourceId);
+      }
+    }
+  }
+}

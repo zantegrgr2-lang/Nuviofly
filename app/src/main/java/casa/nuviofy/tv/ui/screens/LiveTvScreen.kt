@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -50,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,8 +84,10 @@ fun LiveTvScreen(
     onOpenChannel: (LiveChannel) -> Unit,
     onPickStream: (StreamCandidate) -> Unit,
     onDismissStreamPicker: () -> Unit,
+    onOpenAddons: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val uriHandler = LocalUriHandler.current
     var showAddDialog by remember { mutableStateOf(false) }
     var playlistName by remember { mutableStateOf("") }
     var playlistUrl by remember { mutableStateOf("") }
@@ -140,6 +144,22 @@ fun LiveTvScreen(
                         border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
                     ) {
                         IconButton(
+                            onClick = onOpenAddons,
+                            modifier = Modifier.testTag("livetv_addons_button")
+                        ) {
+                            Icon(
+                                Icons.Filled.Extension,
+                                contentDescription = "Stremio Add-ons",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = ObsidianSurfaceVariant,
+                        border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
+                    ) {
+                        IconButton(
                             onClick = onRefresh,
                             modifier = Modifier.testTag("livetv_refresh_button")
                         ) {
@@ -148,7 +168,7 @@ fun LiveTvScreen(
                     }
                     Surface(
                         shape = CircleShape,
-                        color = VioletPrimary
+                        color = MaterialTheme.colorScheme.primary
                     ) {
                         IconButton(
                             onClick = { showAddDialog = true },
@@ -246,7 +266,7 @@ fun LiveTvScreen(
                             onClick = { onSelectGroup(group) },
                             label = { Text(group) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = VioletPrimary,
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
                                 selectedLabelColor = ObsidianBg
                             )
                         )
@@ -278,7 +298,7 @@ fun LiveTvScreen(
                         Icon(
                             imageVector = Icons.Filled.LiveTv,
                             contentDescription = null,
-                            tint = VioletPrimary,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(44.dp)
                         )
                         Text(
@@ -293,7 +313,7 @@ fun LiveTvScreen(
                         )
                         OutlinedButton(
                             onClick = { showAddDialog = true },
-                            border = BorderStroke(1.dp, VioletPrimary),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                             modifier = Modifier.testTag("livetv_empty_add_button")
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -343,7 +363,7 @@ fun LiveTvScreen(
                         showAddDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = VioletPrimary,
+                        containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = ObsidianBg
                     ),
                     modifier = Modifier.testTag("confirm_add_m3u_button")
@@ -375,7 +395,15 @@ fun LiveTvScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onPickStream(candidate) },
+                                .clickable {
+                                    val ext = candidate.externalUrl
+                                    if (candidate.url.isBlank() && !ext.isNullOrBlank()) {
+                                        onDismissStreamPicker()
+                                        uriHandler.openUri(ext)
+                                    } else {
+                                        onPickStream(candidate)
+                                    }
+                                },
                             shape = RoundedCornerShape(12.dp),
                             color = ObsidianSurfaceVariant,
                             border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
@@ -454,12 +482,12 @@ private fun RecommendedAddonCard(
                 )
                 Surface(
                     shape = CircleShape,
-                    color = if (isInstalled) LiveEmerald.copy(alpha = 0.18f) else VioletPrimary.copy(alpha = 0.18f)
+                    color = if (isInstalled) LiveEmerald.copy(alpha = 0.18f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                 ) {
                     Text(
                         text = if (isInstalled) "LOADED" else "LOAD",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (isInstalled) LiveEmerald else VioletPrimary,
+                        color = if (isInstalled) LiveEmerald else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -536,13 +564,13 @@ private fun LiveChannelRow(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(VioletPrimary.copy(alpha = 0.2f)),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
                         contentDescription = "Watch ${channel.name}",
-                        tint = VioletPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 }

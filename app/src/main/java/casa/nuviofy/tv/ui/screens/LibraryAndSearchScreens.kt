@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import casa.nuviofy.tv.data.MediaCollection
 import casa.nuviofy.tv.data.MediaItem
 import casa.nuviofy.tv.data.MediaType
+import casa.nuviofy.tv.data.StremioMetaPreview
 import casa.nuviofy.tv.ui.NuviofyUiState
 import casa.nuviofy.tv.ui.components.ScorePill
 import casa.nuviofy.tv.ui.theme.IceSecondary
@@ -104,7 +106,7 @@ fun LibraryScreen(
         TabRow(
             selectedTabIndex = tab,
             containerColor = ObsidianBg,
-            contentColor = VioletPrimary
+            contentColor = MaterialTheme.colorScheme.primary
         ) {
             tabs.forEachIndexed { index, label ->
                 Tab(
@@ -130,7 +132,7 @@ fun LibraryScreen(
                     Icon(
                         imageVector = Icons.Filled.BookmarkBorder,
                         contentDescription = null,
-                        tint = VioletPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(48.dp)
                     )
                     Text(
@@ -167,6 +169,7 @@ fun SearchScreen(
     onTypeFilterChange: (MediaType?) -> Unit,
     onBack: () -> Unit,
     onOpenDetail: (Int) -> Unit,
+    onOpenStremioMeta: (StremioMetaPreview) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -207,7 +210,7 @@ fun SearchScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = VioletPrimary,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
                     unfocusedBorderColor = ObsidianOutlineSubtle,
                     focusedContainerColor = ObsidianSurfaceVariant,
                     unfocusedContainerColor = ObsidianSurfaceVariant
@@ -228,10 +231,35 @@ fun SearchScreen(
                     onClick = { onTypeFilterChange(type) },
                     label = { Text(label) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = VioletPrimary,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
                         selectedLabelColor = ObsidianBg
                     )
                 )
+            }
+        }
+
+        if (state.stremioSearchResults.isNotEmpty()) {
+            Column(
+                modifier = Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "From installed Stremio add-ons",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(state.stremioSearchResults, key = { "sr_stremio_${it.type}_${it.id}" }) { preview ->
+                        StremioPosterCard(
+                            preview = preview,
+                            onClick = { onOpenStremioMeta(preview) }
+                        )
+                    }
+                }
             }
         }
 

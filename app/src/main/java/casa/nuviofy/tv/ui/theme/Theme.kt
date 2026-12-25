@@ -5,38 +5,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-
-private val NuviofyDarkColorScheme = darkColorScheme(
-    primary = VioletPrimary,
-    onPrimary = ObsidianBg,
-    primaryContainer = VioletContainer,
-    onPrimaryContainer = VioletOnContainer,
-    secondary = IceSecondary,
-    onSecondary = ObsidianBg,
-    secondaryContainer = IceContainer,
-    onSecondaryContainer = IceOnContainer,
-    tertiary = DiscoverRose,
-    onTertiary = ObsidianBg,
-    background = ObsidianBg,
-    onBackground = TextPrimary,
-    surface = ObsidianSurface,
-    onSurface = TextPrimary,
-    surfaceVariant = ObsidianSurfaceVariant,
-    onSurfaceVariant = TextSecondary,
-    surfaceContainerLowest = ObsidianBg,
-    surfaceContainerLow = ObsidianSurface,
-    surfaceContainer = ObsidianSurfaceVariant,
-    surfaceContainerHigh = ObsidianCardHigh,
-    surfaceContainerHighest = ColorDefaults.surfaceHighest,
-    outline = ObsidianOutline,
-    outlineVariant = ObsidianOutlineSubtle,
-    error = ErrorCoral,
-    onError = ObsidianBg
-)
+import casa.nuviofy.tv.data.AccentColor
 
 private object ColorDefaults {
-    val surfaceHighest = androidx.compose.ui.graphics.Color(0xFF25324E)
+    val surfaceHighest = Color(0xFF25324E)
 }
 
 val NuviofyShapes = Shapes(
@@ -48,9 +22,41 @@ val NuviofyShapes = Shapes(
 )
 
 @Composable
-fun NuviofyTheme(content: @Composable () -> Unit) {
+fun NuviofyTheme(
+    accentColor: AccentColor = AccentColor.VIOLET,
+    content: @Composable () -> Unit
+) {
+    val palette = paletteFor(accentColor)
+    val colorScheme = darkColorScheme(
+        primary = palette.primary,
+        onPrimary = ObsidianBg,
+        primaryContainer = palette.primaryContainer,
+        onPrimaryContainer = palette.onPrimaryContainer,
+        secondary = palette.secondary,
+        onSecondary = ObsidianBg,
+        secondaryContainer = palette.secondaryContainer,
+        onSecondaryContainer = palette.onSecondaryContainer,
+        tertiary = DiscoverRose,
+        onTertiary = ObsidianBg,
+        background = ObsidianBg,
+        onBackground = TextPrimary,
+        surface = ObsidianSurface,
+        onSurface = TextPrimary,
+        surfaceVariant = ObsidianSurfaceVariant,
+        onSurfaceVariant = TextSecondary,
+        surfaceContainerLowest = ObsidianBg,
+        surfaceContainerLow = ObsidianSurface,
+        surfaceContainer = ObsidianSurfaceVariant,
+        surfaceContainerHigh = ObsidianCardHigh,
+        surfaceContainerHighest = ColorDefaults.surfaceHighest,
+        outline = ObsidianOutline,
+        outlineVariant = ObsidianOutlineSubtle,
+        error = ErrorCoral,
+        onError = ObsidianBg
+    )
+
     MaterialTheme(
-        colorScheme = NuviofyDarkColorScheme,
+        colorScheme = colorScheme,
         typography = NuviofyTypography,
         shapes = NuviofyShapes,
         content = content

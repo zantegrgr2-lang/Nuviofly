@@ -1,0 +1,249 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Nuviofy user profile and synced playback/appearance settings",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name (1-80 characters)"
+        },
+        "email": {
+          "type": "string",
+          "description": "User Google account email (0-160 characters)"
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional Google profile photo URL (max 500 characters)"
+        },
+        "volumeBoostPct": {
+          "type": "integer",
+          "description": "Default PCM volume boost percentage (0-200)"
+        },
+        "downmixToStereo": {
+          "type": "boolean",
+          "description": "Whether multi-channel surround audio is downmixed to stereo"
+        },
+        "reduceMotion": {
+          "type": "boolean",
+          "description": "Whether reduced motion mode is enabled"
+        },
+        "autoplayTrailers": {
+          "type": "boolean",
+          "description": "Whether trailers autoplay on showcase cards"
+        },
+        "preferredAudioLang": {
+          "type": "string",
+          "description": "Preferred audio track language"
+        },
+        "preferredSubtitleLang": {
+          "type": "string",
+          "description": "Preferred subtitle language"
+        },
+        "interfacePreferenceCode": {
+          "type": "integer",
+          "description": "Interface layout mode code (0=TV, 1=Mobile, 2=Auto)"
+        },
+        "homeLayoutCode": {
+          "type": "integer",
+          "description": "Selected Home layout style index (0-4)"
+        },
+        "accentColorCode": {
+          "type": "integer",
+          "description": "Selected accent color palette index (0-6)"
+        },
+        "tmdbApiKey": {
+          "type": "string",
+          "description": "Optional personal TMDB API key"
+        },
+        "lastDeviceName": {
+          "type": "string",
+          "description": "Optional label of the last device that synced preferences"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp (FieldValue.serverTimestamp)"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "volumeBoostPct",
+        "downmixToStereo",
+        "reduceMotion",
+        "autoplayTrailers",
+        "preferredAudioLang",
+        "preferredSubtitleLang",
+        "interfacePreferenceCode",
+        "homeLayoutCode",
+        "accentColorCode",
+        "tmdbApiKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LibraryEntry": {
+      "title": "LibraryEntry",
+      "description": "Per-title synced watchlist, watched, skip, rating, and playback progress record",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner"
+        },
+        "mediaId": {
+          "type": "integer",
+          "description": "Catalog media identifier"
+        },
+        "saved": {
+          "type": "boolean",
+          "description": "Whether the title is saved in My List"
+        },
+        "seen": {
+          "type": "boolean",
+          "description": "Whether the title is marked as watched"
+        },
+        "skipped": {
+          "type": "boolean",
+          "description": "Whether the title was skipped in Discover"
+        },
+        "rating": {
+          "type": "string",
+          "enum": ["NONE", "DISLIKE", "LIKE", "LOVE"],
+          "description": "User reaction rating"
+        },
+        "progressPositionMs": {
+          "type": "integer",
+          "description": "Saved playback position in milliseconds"
+        },
+        "progressDurationMs": {
+          "type": "integer",
+          "description": "Total duration in milliseconds"
+        },
+        "episodeLabel": {
+          "type": "string",
+          "description": "Optional episode identifier such as S1 · E1 Pilot"
+        },
+        "progressUpdatedAtMs": {
+          "type": "integer",
+          "description": "Client ordering epoch in milliseconds for Continue Watching"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp (FieldValue.serverTimestamp)"
+        }
+      },
+      "required": [
+        "userId",
+        "mediaId",
+        "saved",
+        "seen",
+        "skipped",
+        "rating",
+        "progressPositionMs",
+        "progressDurationMs",
+        "progressUpdatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MediaSourceEntry": {
+      "title": "MediaSourceEntry",
+      "description": "Synced Live TV add-on manifest or M3U playlist source",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["ADDON", "M3U"],
+          "description": "Source type"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the add-on or playlist"
+        },
+        "url": {
+          "type": "string",
+          "description": "Manifest or playlist URL"
+        },
+        "descriptionEn": {
+          "type": "string",
+          "description": "Optional English description"
+        },
+        "descriptionPt": {
+          "type": "string",
+          "description": "Optional Portuguese description"
+        },
+        "recommended": {
+          "type": "boolean",
+          "description": "Whether the add-on came from the curated directory"
+        },
+        "maxConnections": {
+          "type": "integer",
+          "description": "Maximum stream connections for M3U playlists"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp (FieldValue.serverTimestamp)"
+        }
+      },
+      "required": [
+        "userId",
+        "kind",
+        "name",
+        "url",
+        "recommended",
+        "maxConnections",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Authenticated user profile and synced app settings"
+    },
+    "/users/{userId}/library/{mediaKey}": {
+      "schema": {
+        "$ref": "#/entities/LibraryEntry"
+      },
+      "description": "User's synced watchlist, watched flags, ratings, and Continue Watching progress"
+    },
+    "/users/{userId}/sources/{sourceId}": {
+      "schema": {
+        "$ref": "#/entities/MediaSourceEntry"
+      },
+      "description": "User's synced Live TV add-on manifests and M3U playlists"
+    }
+  }
+}

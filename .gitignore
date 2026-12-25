@@ -95,3 +95,4 @@ deploy/app/licenses/dv7/
 evidencias-*/
 .evidencias/
 android/.kotlin/
+*-debug.log

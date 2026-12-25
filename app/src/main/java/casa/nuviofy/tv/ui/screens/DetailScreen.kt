@@ -24,20 +24,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,14 +63,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import casa.nuviofy.tv.data.CastMember
 import casa.nuviofy.tv.data.Episode
 import casa.nuviofy.tv.data.MediaItem
 import casa.nuviofy.tv.data.ParentalGuideEntry
+import casa.nuviofy.tv.data.StreamCandidate
+import casa.nuviofy.tv.data.StremioSubtitle
+import casa.nuviofy.tv.data.SubtitleLanguages
 import casa.nuviofy.tv.data.UserRating
 import casa.nuviofy.tv.data.WatchProgress
 import casa.nuviofy.tv.ui.components.ScorePill
@@ -97,16 +107,36 @@ fun DetailScreen(
     isSeen: Boolean,
     userRating: UserRating,
     progress: WatchProgress?,
+    resolvedStreams: List<StreamCandidate> = emptyList(),
+    resolvedSubtitles: List<StremioSubtitle> = emptyList(),
+    preferredSubtitleLang: String = "English",
+    secondarySubtitleLang: String = SubtitleLanguages.OFF,
+    isResolvingStreams: Boolean = false,
+    streamLookupMessage: String? = null,
     onBack: () -> Unit,
     onToggleSave: () -> Unit,
     onToggleSeen: () -> Unit,
     onRate: (UserRating) -> Unit,
-    onPlayUrl: (String, String?) -> Unit,
+    onResolveStreams: (Int?, Int?) -> Unit = { _, _ -> },
+    onPlayStremioStream: (StreamCandidate, String?, StremioSubtitle?) -> Unit = { _, _, _ -> },
+    onPlayUrl: (String, String?, StremioSubtitle?) -> Unit,
+    onOpenAddons: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val uriHandler = LocalUriHandler.current
     var showRatingsSheet by remember { mutableStateOf(false) }
     var showPlayDialog by remember { mutableStateOf(false) }
     var pendingEpisodeLabel by remember { mutableStateOf<String?>(null) }
+    var subtitleLangFilter by remember(resolvedSubtitles) { mutableStateOf("All") }
+    var selectedSubtitle by remember(resolvedSubtitles, preferredSubtitleLang, secondarySubtitleLang) {
+        mutableStateOf(
+            SubtitleLanguages.pickBestSubtitle(
+                subtitles = resolvedSubtitles,
+                primaryName = preferredSubtitleLang,
+                secondaryName = secondarySubtitleLang
+            )
+        )
+    }
     var customStreamUrl by remember { mutableStateOf(DEMO_HLS_STREAM) }
 
     val seasons = remember(item.episodes) {
@@ -225,7 +255,7 @@ fun DetailScreen(
                                 modifier = Modifier
                                     .fillMaxWidth(progress.fraction)
                                     .height(4.dp)
-                                    .background(Brush.horizontalGradient(listOf(VioletPrimary, IceSecondary)))
+                                    .background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, IceSecondary)))
                             )
                         }
                         Text(
@@ -244,8 +274,15 @@ fun DetailScreen(
                 ) {
                     Button(
                         onClick = {
-                            pendingEpisodeLabel = progress?.episodeLabel
+                            val label = progress?.episodeLabel
+                            pendingEpisodeLabel = label
+                            val match = label?.let { Regex("S(\\d+)\\s*·\\s*E(\\d+)").find(it) }
+                            val seasonNum = match?.groupValues?.getOrNull(1)?.toIntOrNull()
+                                ?: item.episodes.firstOrNull()?.season
+                            val epNum = match?.groupValues?.getOrNull(2)?.toIntOrNull()
+                                ?: item.episodes.firstOrNull()?.number
                             showPlayDialog = true
+                            onResolveStreams(seasonNum, epNum)
                         },
                         modifier = Modifier
                             .weight(1f)
@@ -253,7 +290,7 @@ fun DetailScreen(
                             .testTag("detail_play_button"),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = VioletPrimary,
+                            containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = ObsidianBg
                         )
                     ) {
@@ -265,7 +302,7 @@ fun DetailScreen(
                     RoundActionIcon(
                         icon = if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
                         description = if (isSaved) "Remove from list" else "Save to list",
-                        tint = if (isSaved) VioletPrimary else TextPrimary,
+                        tint = if (isSaved) MaterialTheme.colorScheme.primary else TextPrimary,
                         onClick = onToggleSave,
                         testTag = "detail_save_button"
                     )
@@ -397,7 +434,7 @@ fun DetailScreen(
                                     onClick = { selectedSeason = s },
                                     label = { Text("Season $s") },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = VioletPrimary,
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
                                         selectedLabelColor = ObsidianBg
                                     )
                                 )
@@ -415,6 +452,7 @@ fun DetailScreen(
                     onClick = {
                         pendingEpisodeLabel = "S${ep.season} · E${ep.number} ${ep.title}"
                         showPlayDialog = true
+                        onResolveStreams(ep.season, ep.number)
                     }
                 )
             }
@@ -443,7 +481,7 @@ fun DetailScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
-                RatingSourceRow("Nuviofy Composite", "${item.ratingBreakdown.composite} / 100", VioletPrimary)
+                RatingSourceRow("Nuviofy Composite", "${item.ratingBreakdown.composite} / 100", MaterialTheme.colorScheme.primary)
                 RatingSourceRow("IMDb", item.ratingBreakdown.imdb, CinemaGold)
                 RatingSourceRow("Rotten Tomatoes", item.ratingBreakdown.rottenTomatoes, DiscoverRose)
                 RatingSourceRow("TMDB", item.ratingBreakdown.tmdb, IceSecondary)
@@ -453,55 +491,297 @@ fun DetailScreen(
     }
 
     if (showPlayDialog) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { showPlayDialog = false },
-            containerColor = ObsidianSurface,
-            title = {
-                Text(
-                    text = pendingEpisodeLabel ?: "Play ${item.title}",
-                    color = TextPrimary,
-                    style = MaterialTheme.typography.titleLarge
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            containerColor = ObsidianSurface
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
                     Text(
-                        text = "Enter an HLS (.m3u8), DASH (.mpd), or MP4 stream URL to play with Nuviofy's Media3 engine (supports 200% audio boost & stereo downmix).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        text = pendingEpisodeLabel ?: "Play ${item.title}",
+                        color = TextPrimary,
+                        style = MaterialTheme.typography.headlineSmall
                     )
-                    OutlinedTextField(
-                        value = customStreamUrl,
-                        onValueChange = { customStreamUrl = it },
-                        label = { Text("Stream URL") },
-                        singleLine = true,
+                }
+
+                // Stremio Add-on Streams section
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Stremio Add-on Streams",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        TextButton(
+                            onClick = {
+                                showPlayDialog = false
+                                onOpenAddons()
+                            },
+                            modifier = Modifier.testTag("detail_manage_addons_button")
+                        ) {
+                            Icon(Icons.Filled.Extension, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Manage Add-ons")
+                        }
+                    }
+                }
+
+                if (isResolvingStreams) {
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Querying installed Stremio add-ons…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                } else if (streamLookupMessage != null) {
+                    item {
+                        Text(
+                            text = streamLookupMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (resolvedStreams.isNotEmpty()) LiveEmerald else TextMuted
+                        )
+                    }
+                }
+
+                if (resolvedSubtitles.isNotEmpty()) {
+                    item {
+                        val availableLangs = remember(resolvedSubtitles) {
+                            resolvedSubtitles.map { SubtitleLanguages.displayName(it.lang) }.distinct()
+                        }
+                        val visibleSubs = remember(resolvedSubtitles, subtitleLangFilter) {
+                            if (subtitleLangFilter == "All") resolvedSubtitles
+                            else resolvedSubtitles.filter {
+                                SubtitleLanguages.displayName(it.lang) == subtitleLangFilter
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Subtitles,
+                                        contentDescription = null,
+                                        tint = IceSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Subtitles (${resolvedSubtitles.size} • ${availableLangs.size} lang)",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = TextPrimary
+                                    )
+                                }
+                                Text(
+                                    text = "Pref: $preferredSubtitleLang",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = IceSecondary
+                                )
+                            }
+                            if (availableLangs.size > 1) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    item {
+                                        FilterChip(
+                                            selected = subtitleLangFilter == "All",
+                                            onClick = { subtitleLangFilter = "All" },
+                                            label = { Text("All") },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = IceSecondary,
+                                                selectedLabelColor = ObsidianBg
+                                            )
+                                        )
+                                    }
+                                    items(availableLangs, key = { "sub_filter_$it" }) { langLabel ->
+                                        FilterChip(
+                                            selected = subtitleLangFilter == langLabel,
+                                            onClick = { subtitleLangFilter = langLabel },
+                                            label = { Text(langLabel) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = IceSecondary,
+                                                selectedLabelColor = ObsidianBg
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item {
+                                    FilterChip(
+                                        selected = selectedSubtitle == null,
+                                        onClick = { selectedSubtitle = null },
+                                        label = { Text("Off") },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                            selectedLabelColor = ObsidianBg
+                                        )
+                                    )
+                                }
+                                items(visibleSubs, key = { "${it.id}_${it.url}" }) { sub ->
+                                    val langName = SubtitleLanguages.displayName(sub.lang)
+                                    val detailSuffix = sub.label.takeIf { it.isNotBlank() } ?: sub.addonName
+                                    FilterChip(
+                                        selected = selectedSubtitle?.url == sub.url,
+                                        onClick = { selectedSubtitle = sub },
+                                        label = { Text("$langName • $detailSuffix") },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                            selectedLabelColor = ObsidianBg
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                items(resolvedStreams.take(15), key = { "${it.addonName}_${it.url}_${it.externalUrl}_${it.title}" }) { candidate ->
+                    val extOnly = candidate.url.isBlank() && !candidate.externalUrl.isNullOrBlank()
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("stream_url_input")
-                    )
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                val ext = candidate.externalUrl
+                                showPlayDialog = false
+                                if (extOnly && !ext.isNullOrBlank()) {
+                                    uriHandler.openUri(ext)
+                                } else {
+                                    onPlayStremioStream(candidate, pendingEpisodeLabel, selectedSubtitle)
+                                }
+                            },
+                        shape = RoundedCornerShape(14.dp),
+                        color = ObsidianSurfaceVariant,
+                        border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = candidate.quality,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = candidate.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = TextPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = candidate.addonName.ifBlank { candidate.provider },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = IceSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                imageVector = if (extOnly) Icons.AutoMirrored.Filled.OpenInNew else Icons.Filled.PlayArrow,
+                                contentDescription = if (extOnly) "Open external link" else "Play stream",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showPlayDialog = false
-                        onPlayUrl(customStreamUrl.ifBlank { DEMO_HLS_STREAM }, pendingEpisodeLabel)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = VioletPrimary,
-                        contentColor = ObsidianBg
-                    ),
-                    modifier = Modifier.testTag("confirm_play_button")
-                ) {
-                    Text("Play Stream")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPlayDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
+
+                // Direct URL fallback
+                item {
+                    HorizontalDivider(color = ObsidianOutlineSubtle, modifier = Modifier.padding(vertical = 4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Direct Stream URL (HLS / DASH / MP4)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Plays with Nuviofy's Media3 engine (200% soft-limited boost & stereo downmix).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        OutlinedTextField(
+                            value = customStreamUrl,
+                            onValueChange = { customStreamUrl = it },
+                            label = { Text("Stream URL") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("stream_url_input")
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showPlayDialog = false },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                            ) {
+                                Text("Cancel", color = TextSecondary)
+                            }
+                            Button(
+                                onClick = {
+                                    showPlayDialog = false
+                                    onPlayUrl(
+                                        customStreamUrl.ifBlank { DEMO_HLS_STREAM },
+                                        pendingEpisodeLabel,
+                                        selectedSubtitle
+                                    )
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = ObsidianBg
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("confirm_play_button")
+                            ) {
+                                Text("Play URL")
+                            }
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 }
 
@@ -629,7 +909,7 @@ private fun CastCard(member: CastMember) {
                     Text(
                         text = member.name.take(1).uppercase(),
                         style = MaterialTheme.typography.titleLarge,
-                        color = VioletPrimary
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }

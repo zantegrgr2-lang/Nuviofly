@@ -24,7 +24,8 @@ data class PersistedUserData(
     val watchProgress: Map<Int, WatchProgress> = emptyMap(),
     val installedAddons: List<AddonSource> = emptyList(),
     val m3uPlaylists: List<M3uPlaylist> = emptyList(),
-    val settings: AppSettings = AppSettings()
+    val settings: AppSettings = AppSettings(),
+    val nuvioSession: NuvioSession? = null
 )
 
 class UserPrefsStore(private val context: Context) {
@@ -44,8 +45,12 @@ class UserPrefsStore(private val context: Context) {
         val AUTOPLAY_TRAILERS = booleanPreferencesKey("autoplay_trailers")
         val AUDIO_LANG = stringPreferencesKey("audio_lang")
         val SUB_LANG = stringPreferencesKey("sub_lang")
+        val SUB_SECONDARY_LANG = stringPreferencesKey("sub_secondary_lang")
         val INTERFACE_MODE = intPreferencesKey("interface_mode")
+        val HOME_LAYOUT = intPreferencesKey("home_layout")
+        val ACCENT_COLOR = intPreferencesKey("accent_color")
         val TMDB_KEY = stringPreferencesKey("tmdb_key")
+        val NUVIO_SESSION_JSON = stringPreferencesKey("nuvio_session_json")
     }
 
     val userData: Flow<PersistedUserData> = context.nuviofyDataStore.data.map { p ->
@@ -67,6 +72,14 @@ class UserPrefsStore(private val context: Context) {
 
         val modeCode = p[Keys.INTERFACE_MODE] ?: InterfacePreference.AUTO.code
         val mode = InterfacePreference.entries.firstOrNull { it.code == modeCode } ?: InterfacePreference.AUTO
+        val layoutCode = p[Keys.HOME_LAYOUT] ?: HomeLayout.CINEMATIC.code
+        val layout = HomeLayout.entries.firstOrNull { it.code == layoutCode } ?: HomeLayout.CINEMATIC
+        val accentCode = p[Keys.ACCENT_COLOR] ?: AccentColor.VIOLET.code
+        val accent = AccentColor.entries.firstOrNull { it.code == accentCode } ?: AccentColor.VIOLET
+
+        val nuvioSession = p[Keys.NUVIO_SESSION_JSON]?.let {
+            runCatching { json.decodeFromString<NuvioSession>(it) }.getOrNull()
+        }
 
         PersistedUserData(
             savedIds = saved,
@@ -83,9 +96,13 @@ class UserPrefsStore(private val context: Context) {
                 autoplayTrailers = p[Keys.AUTOPLAY_TRAILERS] ?: true,
                 preferredAudioLang = p[Keys.AUDIO_LANG] ?: "English",
                 preferredSubtitleLang = p[Keys.SUB_LANG] ?: "English",
+                secondarySubtitleLang = p[Keys.SUB_SECONDARY_LANG] ?: SubtitleLanguages.OFF,
                 interfacePreference = mode,
+                homeLayout = layout,
+                accentColor = accent,
                 tmdbApiKey = p[Keys.TMDB_KEY].orEmpty()
-            )
+            ),
+            nuvioSession = nuvioSession
         )
     }
 
@@ -125,8 +142,21 @@ class UserPrefsStore(private val context: Context) {
             p[Keys.AUTOPLAY_TRAILERS] = settings.autoplayTrailers
             p[Keys.AUDIO_LANG] = settings.preferredAudioLang
             p[Keys.SUB_LANG] = settings.preferredSubtitleLang
+            p[Keys.SUB_SECONDARY_LANG] = settings.secondarySubtitleLang
             p[Keys.INTERFACE_MODE] = settings.interfacePreference.code
+            p[Keys.HOME_LAYOUT] = settings.homeLayout.code
+            p[Keys.ACCENT_COLOR] = settings.accentColor.code
             p[Keys.TMDB_KEY] = settings.tmdbApiKey
+        }
+    }
+
+    suspend fun saveNuvioSession(session: NuvioSession?) {
+        context.nuviofyDataStore.edit { p ->
+            if (session == null) {
+                p.remove(Keys.NUVIO_SESSION_JSON)
+            } else {
+                p[Keys.NUVIO_SESSION_JSON] = json.encodeToString(session)
+            }
         }
     }
 

@@ -20,25 +20,32 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -55,15 +62,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -72,6 +86,8 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import casa.nuviofy.tv.data.PlaybackTarget
+import casa.nuviofy.tv.data.StremioSubtitle
+import casa.nuviofy.tv.data.SubtitleLanguages
 import casa.nuviofy.tv.player.DownmixAudioProcessor
 import casa.nuviofy.tv.player.GanhoAudioProcessor
 import casa.nuviofy.tv.player.GanhoMath
@@ -84,14 +100,26 @@ import casa.nuviofy.tv.ui.theme.LiveEmerald
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
+import casa.nuviofy.tv.ui.theme.ObsidianSurfaceVariant
+import casa.nuviofy.tv.ui.theme.TextMuted
 import casa.nuviofy.tv.ui.theme.TextPrimary
 import casa.nuviofy.tv.ui.theme.TextSecondary
-import casa.nuviofy.tv.ui.theme.VioletPrimary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class PlayerSubtitleTrackOption(
+    val group: Tracks.Group,
+    val trackIndex: Int,
+    val languageDisplay: String,
+    val detailLabel: String,
+    val rawLangCode: String?,
+    val isSelected: Boolean,
+    val isExternal: Boolean
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(
@@ -117,6 +145,14 @@ fun PlayerScreen(
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var probedOnce by remember { mutableStateOf(false) }
+    var showSubtitleSheet by remember { mutableStateOf(false) }
+    var subtitleTrackOptions by remember { mutableStateOf<List<PlayerSubtitleTrackOption>>(emptyList()) }
+    var subtitlesDisabled by remember(target.url) {
+        mutableStateOf(
+            target.subtitleUrl.isNullOrBlank() &&
+                SubtitleLanguages.isOff(target.preferredSubtitleLang)
+        )
+    }
 
     val player = remember {
         val renderersFactory = object : DefaultRenderersFactory(context) {
@@ -156,11 +192,104 @@ fun PlayerScreen(
         gainProcessor.ganho = GanhoMath.reforco(clamped)
     }
 
+    fun extractSubtitleTracks(tracks: Tracks): List<PlayerSubtitleTrackOption> {
+        val options = mutableListOf<PlayerSubtitleTrackOption>()
+        tracks.groups.forEach { group ->
+            if (group.type != C.TRACK_TYPE_TEXT) return@forEach
+            for (i in 0 until group.length) {
+                if (!group.isTrackSupported(i)) continue
+                val format = group.getTrackFormat(i)
+                val rawLang = format.language
+                val langDisplay = SubtitleLanguages.displayName(rawLang ?: format.label)
+                val isExternal = format.id?.startsWith("ext_") == true
+                val detail = format.label?.takeIf { it.isNotBlank() && !it.equals(langDisplay, true) }
+                    ?: if (isExternal) "External Stremio Track" else "Embedded Track"
+                options.add(
+                    PlayerSubtitleTrackOption(
+                        group = group,
+                        trackIndex = i,
+                        languageDisplay = langDisplay,
+                        detailLabel = detail,
+                        rawLangCode = rawLang,
+                        isSelected = group.isTrackSelected(i),
+                        isExternal = isExternal
+                    )
+                )
+            }
+        }
+        return options
+    }
+
+    fun buildExternalSubtitleConfigs(): List<MediaItem.SubtitleConfiguration> {
+        val combined = buildList {
+            target.subtitleUrl?.takeIf { it.isNotBlank() }?.let { directUrl ->
+                val alreadyInList = target.subtitles.any { it.url == directUrl }
+                if (!alreadyInList) {
+                    add(
+                        StremioSubtitle(
+                            id = "selected",
+                            url = directUrl,
+                            lang = target.subtitleLang ?: target.preferredSubtitleLang,
+                            addonName = "Selected"
+                        )
+                    )
+                }
+            }
+            addAll(target.subtitles)
+        }.distinctBy { it.url.trim() }.take(30)
+
+        return combined.mapIndexed { idx, sub ->
+            val subUrl = sub.url.trim()
+            val subMime = when {
+                subUrl.contains(".vtt", ignoreCase = true) -> MimeTypes.TEXT_VTT
+                subUrl.contains(".ass", ignoreCase = true) || subUrl.contains(".ssa", ignoreCase = true) -> MimeTypes.TEXT_SSA
+                subUrl.contains(".ttml", ignoreCase = true) || subUrl.contains(".dfxp", ignoreCase = true) -> MimeTypes.APPLICATION_TTML
+                else -> MimeTypes.APPLICATION_SUBRIP
+            }
+            val langTag = SubtitleLanguages.bcp47Code(sub.lang) ?: sub.lang
+            val readableLang = SubtitleLanguages.displayName(sub.lang)
+            val labelSuffix = sub.label.takeIf { it.isNotBlank() } ?: sub.addonName
+            val readableLabel = if (labelSuffix.isNotBlank()) "$readableLang • $labelSuffix" else readableLang
+
+            val builder = MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(subUrl))
+                .setId("ext_${idx}_${sub.id}")
+                .setMimeType(subMime)
+                .setLanguage(langTag)
+                .setLabel(readableLabel)
+
+            if (!target.subtitleUrl.isNullOrBlank() && subUrl == target.subtitleUrl.trim()) {
+                builder.setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            }
+            builder.build()
+        }
+    }
+
     fun prepareStream(url: String, mime: String?) {
         errorMessage = null
         isBuffering = true
         val itemBuilder = MediaItem.Builder().setUri(url)
         if (!mime.isNullOrBlank()) itemBuilder.setMimeType(mime)
+
+        val externalSubs = buildExternalSubtitleConfigs()
+        if (externalSubs.isNotEmpty()) {
+            itemBuilder.setSubtitleConfigurations(externalSubs)
+        }
+
+        val disableSubtitlesInitially = target.subtitleUrl.isNullOrBlank() &&
+            SubtitleLanguages.isOff(target.preferredSubtitleLang)
+        subtitlesDisabled = disableSubtitlesInitially
+
+        val trackParamsBuilder = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, disableSubtitlesInitially)
+        val preferredCodes = SubtitleLanguages.media3PreferredLanguages(
+            primaryName = target.preferredSubtitleLang,
+            secondaryName = target.secondarySubtitleLang
+        )
+        if (preferredCodes.isNotEmpty()) {
+            trackParamsBuilder.setPreferredTextLanguages(*preferredCodes.toTypedArray())
+        }
+        player.trackSelectionParameters = trackParamsBuilder.build()
+
         player.setMediaItem(itemBuilder.build())
         if (!target.isLive && target.resumePositionMs > 0L) {
             player.seekTo(target.resumePositionMs)
@@ -184,6 +313,11 @@ fun PlayerScreen(
 
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                subtitleTrackOptions = extractSubtitleTracks(tracks)
+                subtitlesDisabled = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -285,7 +419,7 @@ fun PlayerScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = { prepareStream(target.url, TipoMidia.guessMime(target.url)) },
-                            colors = ButtonDefaults.buttonColors(containerColor = VioletPrimary, contentColor = ObsidianBg)
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = ObsidianBg)
                         ) {
                             Text("Retry")
                         }
@@ -372,6 +506,26 @@ fun PlayerScreen(
                             )
                         }
                     }
+                    val hasActiveSub = !subtitlesDisabled && subtitleTrackOptions.any { it.isSelected }
+                    Surface(
+                        shape = CircleShape,
+                        color = ObsidianSurface.copy(alpha = 0.72f),
+                        border = BorderStroke(
+                            0.75.dp,
+                            if (hasActiveSub) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else ObsidianOutlineSubtle
+                        )
+                    ) {
+                        IconButton(
+                            onClick = { showSubtitleSheet = true },
+                            modifier = Modifier.testTag("player_subtitles_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Subtitles,
+                                contentDescription = "Subtitle languages",
+                                tint = if (hasActiveSub) MaterialTheme.colorScheme.primary else TextPrimary
+                            )
+                        }
+                    }
                 }
 
                 // Center playback controls
@@ -387,7 +541,7 @@ fun PlayerScreen(
                     }
                     Surface(
                         shape = CircleShape,
-                        color = VioletPrimary,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .size(64.dp)
                             .clickable {
@@ -427,7 +581,7 @@ fun PlayerScreen(
                             valueRange = 0f..durationMs.toFloat(),
                             colors = SliderDefaults.colors(
                                 thumbColor = IceSecondary,
-                                activeTrackColor = VioletPrimary
+                                activeTrackColor = MaterialTheme.colorScheme.primary
                             )
                         )
                         Row(
@@ -471,6 +625,197 @@ fun PlayerScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    if (showSubtitleSheet) {
+        val activeTrack = subtitleTrackOptions.firstOrNull { it.isSelected }
+        val activeSummary = when {
+            subtitlesDisabled -> SubtitleLanguages.OFF
+            activeTrack != null -> activeTrack.languageDisplay
+            else -> SubtitleLanguages.OFF
+        }
+        ModalBottomSheet(
+            onDismissRequest = { showSubtitleSheet = false },
+            containerColor = ObsidianSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Subtitles & Languages",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "Active: $activeSummary • Preferred: ${target.preferredSubtitleLang}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = IceSecondary
+                    )
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        val offSelected = subtitlesDisabled || activeTrack == null
+                        val accent = MaterialTheme.colorScheme.primary
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    subtitlesDisabled = true
+                                    player.trackSelectionParameters = player.trackSelectionParameters
+                                        .buildUpon()
+                                        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                                        .build()
+                                    showSubtitleSheet = false
+                                }
+                                .testTag("player_subtitle_off_option"),
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (offSelected) accent.copy(alpha = 0.16f) else ObsidianSurfaceVariant,
+                            border = BorderStroke(
+                                width = if (offSelected) 1.5.dp else 0.75.dp,
+                                color = if (offSelected) accent else ObsidianOutlineSubtle
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Off",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (offSelected) accent else TextPrimary
+                                    )
+                                    Text(
+                                        text = "Hide all subtitles",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextMuted
+                                    )
+                                }
+                                if (offSelected) {
+                                    Icon(Icons.Filled.Check, contentDescription = "Selected", tint = accent)
+                                }
+                            }
+                        }
+                    }
+
+                    if (subtitleTrackOptions.isEmpty()) {
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = ObsidianSurfaceVariant,
+                                border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
+                            ) {
+                                Text(
+                                    text = "No embedded or Stremio subtitle tracks were found for this stream. Install a Stremio subtitle add-on (such as OpenSubtitles v3) in Add-ons to load multi-language tracks.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary,
+                                    modifier = Modifier.padding(14.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        itemsIndexed(subtitleTrackOptions) { index, option ->
+                            val isSelected = !subtitlesDisabled && option.isSelected
+                            val accent = MaterialTheme.colorScheme.primary
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        subtitlesDisabled = false
+                                        player.trackSelectionParameters = player.trackSelectionParameters
+                                            .buildUpon()
+                                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                            .setOverrideForType(
+                                                TrackSelectionOverride(
+                                                    option.group.mediaTrackGroup,
+                                                    option.trackIndex
+                                                )
+                                            )
+                                            .build()
+                                        showSubtitleSheet = false
+                                    }
+                                    .testTag("player_subtitle_track_$index"),
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) accent.copy(alpha = 0.16f) else ObsidianSurfaceVariant,
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 0.75.dp,
+                                    color = if (isSelected) accent else ObsidianOutlineSubtle
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = option.languageDisplay,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (isSelected) accent else TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = option.detailLabel,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = ObsidianBg
+                                        ) {
+                                            Text(
+                                                text = if (option.isExternal) "EXT" else "EMBED",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = if (option.isExternal) IceSecondary else LiveEmerald,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Icon(Icons.Filled.Check, contentDescription = "Selected", tint = accent)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.size(8.dp))
             }
         }
     }

@@ -145,7 +145,7 @@ fun DiscoverScreen(
                     Icon(
                         imageVector = Icons.Outlined.Explore,
                         contentDescription = null,
-                        tint = VioletPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(56.dp)
                     )
                     Text(
@@ -162,7 +162,7 @@ fun DiscoverScreen(
                     Button(
                         onClick = onReset,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = VioletPrimary,
+                            containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = ObsidianBg
                         ),
                         modifier = Modifier.testTag("discover_empty_reset_button")
@@ -272,7 +272,7 @@ private fun DiscoverCard(
                     .padding(16.dp),
                 shape = CircleShape,
                 color = ObsidianSurface.copy(alpha = 0.82f),
-                border = BorderStroke(1.dp, VioletPrimary.copy(alpha = 0.45f))
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
             ) {
                 Text(
                     text = reason,
@@ -306,7 +306,7 @@ private fun DiscoverCard(
                 Text(
                     text = "${if (item.isSeries) "Series" else "Film"} • ${item.genres.joinToString(" · ")} • ${item.year}",
                     style = MaterialTheme.typography.labelLarge,
-                    color = VioletPrimary
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     text = item.synopsis,

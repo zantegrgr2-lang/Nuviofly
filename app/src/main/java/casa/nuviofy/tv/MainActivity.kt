@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -48,8 +47,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -57,26 +59,30 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import casa.nuviofy.tv.data.AddonAndPlaylistClient
+import casa.nuviofy.tv.data.AssetCatalogRepository
+import casa.nuviofy.tv.data.UserPrefsStore
 import casa.nuviofy.tv.data.UserRating
+import casa.nuviofy.tv.ui.NuviofyUiState
 import casa.nuviofy.tv.ui.NuviofyViewModel
+import casa.nuviofy.tv.ui.screens.AddonsScreen
 import casa.nuviofy.tv.ui.screens.CollectionDetailScreen
 import casa.nuviofy.tv.ui.screens.DetailScreen
 import casa.nuviofy.tv.ui.screens.DiscoverScreen
 import casa.nuviofy.tv.ui.screens.HomeScreen
 import casa.nuviofy.tv.ui.screens.LibraryScreen
 import casa.nuviofy.tv.ui.screens.LiveTvScreen
+import casa.nuviofy.tv.ui.screens.NuvioLoginScreen
 import casa.nuviofy.tv.ui.screens.PlayerScreen
 import casa.nuviofy.tv.ui.screens.SearchScreen
 import casa.nuviofy.tv.ui.screens.SettingsScreen
+import casa.nuviofy.tv.ui.screens.StremioMetaSheet
 import casa.nuviofy.tv.ui.theme.IceSecondary
+import casa.nuviofy.tv.ui.theme.NuviofyTheme
 import casa.nuviofy.tv.ui.theme.ObsidianBg
-import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
 import casa.nuviofy.tv.ui.theme.TextMuted
 import casa.nuviofy.tv.ui.theme.TextPrimary
-import casa.nuviofy.tv.ui.theme.VioletContainer
-import casa.nuviofy.tv.ui.theme.VioletPrimary
-import casa.nuviofy.tv.ui.theme.NuviofyTheme
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 
@@ -86,6 +92,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object LibraryRoute
 @Serializable data object SettingsRoute
 @Serializable data object SearchRoute
+@Serializable data object AddonsRoute
+@Serializable data object NuvioLoginRoute
 @Serializable data class DetailRoute(val mediaId: Int)
 @Serializable data class CollectionRoute(val collectionId: String)
 
@@ -113,16 +121,42 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent {
-            NuviofyTheme {
-                NuviofyRoot()
-            }
+            AppContent()
         }
     }
 }
 
 @Composable
-private fun NuviofyRoot(vm: NuviofyViewModel = viewModel()) {
+private fun AppContent() {
+    val vm: NuviofyViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                NuviofyViewModel(
+                    catalogRepo = AssetCatalogRepository(app),
+                    prefsStore = UserPrefsStore(app),
+                    networkClient = AddonAndPlaylistClient()
+                )
+            }
+        }
+    )
     val state by vm.uiState.collectAsStateWithLifecycle()
+
+    NuviofyTheme(accentColor = state.settings.accentColor) {
+        NuviofyRoot(
+            vm = vm,
+            state = state
+        )
+    }
+}
+
+@Composable
+private fun NuviofyRoot(
+    vm: NuviofyViewModel,
+    state: NuviofyUiState
+) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
@@ -183,9 +217,9 @@ private fun NuviofyRoot(vm: NuviofyViewModel = viewModel()) {
                             },
                             label = { Text(dest.label) },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = VioletPrimary,
-                                selectedTextColor = VioletPrimary,
-                                indicatorColor = VioletContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                 unselectedIconColor = TextMuted,
                                 unselectedTextColor = TextMuted
                             ),
@@ -207,7 +241,19 @@ private fun NuviofyRoot(vm: NuviofyViewModel = viewModel()) {
                             onOpenDetail = { id -> navController.navigate(DetailRoute(id)) },
                             onToggleSave = { id -> vm.toggleSaved(id) },
                             onOpenSearch = { navController.navigate(SearchRoute) },
-                            onOpenCollection = { col -> navController.navigate(CollectionRoute(col.id)) }
+                            onOpenCollection = { col -> navController.navigate(CollectionRoute(col.id)) },
+                            onSelectLayout = { layout -> vm.setHomeLayout(layout) },
+                            onSelectAccent = { accent -> vm.setAccentColor(accent) },
+                            onOpenSettings = {
+                                navController.navigate(SettingsRoute) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            onOpenAddons = { navController.navigate(AddonsRoute) }
                         )
                     }
                     composable<DiscoverRoute> {
@@ -229,7 +275,8 @@ private fun NuviofyRoot(vm: NuviofyViewModel = viewModel()) {
                             onSelectGroup = { vm.selectChannelGroup(it) },
                             onOpenChannel = { vm.openLiveChannel(it) },
                             onPickStream = { vm.playStreamCandidate(it) },
-                            onDismissStreamPicker = { vm.dismissStreamPicker() }
+                            onDismissStreamPicker = { vm.dismissStreamPicker() },
+                            onOpenAddons = { navController.navigate(AddonsRoute) }
                         )
                     }
                     composable<LibraryRoute> {
@@ -243,7 +290,35 @@ private fun NuviofyRoot(vm: NuviofyViewModel = viewModel()) {
                             state = state,
                             onUpdateSettings = { vm.updateSettings(it) },
                             onRemoveAddon = { vm.removeAddon(it) },
-                            onRemovePlaylist = { vm.removePlaylist(it) }
+                            onRemovePlaylist = { vm.removePlaylist(it) },
+                            onOpenAddons = { navController.navigate(AddonsRoute) },
+                            onOpenNuvioLogin = { navController.navigate(NuvioLoginRoute) },
+                            onSignOutNuvio = { vm.signOutNuvio() }
+                        )
+                    }
+                    composable<NuvioLoginRoute> {
+                        NuvioLoginScreen(
+                            state = state,
+                            onBack = {
+                                vm.cancelTvPairing()
+                                navController.popBackStack()
+                            },
+                            onSignInEmail = { url, key, email, pass ->
+                                vm.signInNuvioEmail(url, key, email, pass)
+                            },
+                            onSignUpEmail = { url, key, email, pass, name ->
+                                vm.signUpNuvioEmail(url, key, email, pass, name)
+                            },
+                            onSignInToken = { url, key, token ->
+                                vm.signInNuvioToken(url, key, token)
+                            },
+                            onStartTvPairing = { url, key ->
+                                vm.startTvPairing(url, key)
+                            },
+                            onCancelTvPairing = { vm.cancelTvPairing() },
+                            onRefreshSession = { vm.refreshNuvioSession() },
+                            onSignOut = { vm.signOutNuvio() },
+                            onClearError = { vm.clearNuvioAuthError() }
                         )
                     }
                     composable<SearchRoute> {
@@ -252,7 +327,19 @@ private fun NuviofyRoot(vm: NuviofyViewModel = viewModel()) {
                             onQueryChange = { vm.updateSearchQuery(it) },
                             onTypeFilterChange = { vm.setSearchTypeFilter(it) },
                             onBack = { navController.popBackStack() },
-                            onOpenDetail = { id -> navController.navigate(DetailRoute(id)) }
+                            onOpenDetail = { id -> navController.navigate(DetailRoute(id)) },
+                            onOpenStremioMeta = { preview -> vm.openStremioMeta(preview) }
+                        )
+                    }
+                    composable<AddonsRoute> {
+                        AddonsScreen(
+                            state = state,
+                            onBack = { navController.popBackStack() },
+                            onInstallByUrl = { url -> vm.installStremioAddonByUrl(url) },
+                            onInstallRecommended = { addon -> vm.installRecommendedOrCustomAddon(addon) },
+                            onRemoveAddon = { manifestUrl -> vm.removeAddon(manifestUrl) },
+                            onRefreshCatalogs = { vm.refreshStremioCatalogs() },
+                            onOpenMeta = { preview -> vm.openStremioMeta(preview) }
                         )
                     }
                     composable<DetailRoute> { entry ->
@@ -265,11 +352,34 @@ private fun NuviofyRoot(vm: NuviofyViewModel = viewModel()) {
                                 isSeen = item.id in state.seenIds,
                                 userRating = state.ratings[item.id] ?: UserRating.NONE,
                                 progress = state.watchProgress[item.id],
-                                onBack = { navController.popBackStack() },
+                                resolvedStreams = state.resolvedStreams,
+                                resolvedSubtitles = state.resolvedSubtitles,
+                                preferredSubtitleLang = state.settings.preferredSubtitleLang,
+                                secondarySubtitleLang = state.settings.secondarySubtitleLang,
+                                isResolvingStreams = state.isResolvingStreams,
+                                streamLookupMessage = state.streamLookupMessage,
+                                onBack = {
+                                    vm.clearResolvedStreams()
+                                    navController.popBackStack()
+                                },
                                 onToggleSave = { vm.toggleSaved(item.id) },
                                 onToggleSeen = { vm.markSeen(item.id) },
                                 onRate = { vm.setRating(item.id, it) },
-                                onPlayUrl = { url, ep -> vm.playMediaWithUrl(item, url, ep) }
+                                onResolveStreams = { season, ep ->
+                                    vm.resolveStreamsForCatalogItem(item, season, ep)
+                                },
+                                onPlayStremioStream = { candidate, epLabel, sub ->
+                                    vm.playStremioStream(
+                                        candidate = candidate,
+                                        title = item.title,
+                                        subtitleText = epLabel ?: "${item.year} • ${item.runtime}",
+                                        artworkUrl = item.artAsset,
+                                        mediaId = item.id,
+                                        selectedSubtitle = sub
+                                    )
+                                },
+                                onPlayUrl = { url, ep, sub -> vm.playMediaWithUrl(item, url, ep, sub) },
+                                onOpenAddons = { navController.navigate(AddonsRoute) }
                             )
                         }
                     }
@@ -317,9 +427,9 @@ private fun NuviofyRoot(vm: NuviofyViewModel = viewModel()) {
                                 },
                                 label = { Text(dest.label, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = VioletPrimary,
-                                    selectedTextColor = VioletPrimary,
-                                    indicatorColor = VioletContainer,
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                     unselectedIconColor = TextMuted,
                                     unselectedTextColor = TextMuted
                                 ),
@@ -327,6 +437,33 @@ private fun NuviofyRoot(vm: NuviofyViewModel = viewModel()) {
                             )
                         }
                     }
+                }
+
+                // Stremio Meta Detail & Stream Picker Sheet
+                val activeMeta = state.activeStremioMeta
+                if (activeMeta != null) {
+                    StremioMetaSheet(
+                        meta = activeMeta,
+                        resolvedStreams = state.resolvedStreams,
+                        resolvedSubtitles = state.resolvedSubtitles,
+                        isLoadingMeta = state.isLoadingStremioMeta,
+                        isResolvingStreams = state.isResolvingStreams,
+                        streamLookupMessage = state.streamLookupMessage,
+                        preferredSubtitleLang = state.settings.preferredSubtitleLang,
+                        secondarySubtitleLang = state.settings.secondarySubtitleLang,
+                        onDismiss = { vm.dismissStremioMeta() },
+                        onResolveStreams = { type, id -> vm.resolveStreamsForStremioId(type, id) },
+                        onPlayStream = { candidate, title, subLabel, subtitle ->
+                            vm.playStremioStream(
+                                candidate = candidate,
+                                title = title,
+                                subtitleText = subLabel,
+                                artworkUrl = activeMeta.background ?: activeMeta.poster,
+                                mediaId = null,
+                                selectedSubtitle = subtitle
+                            )
+                        }
+                    )
                 }
 
                 // Floating glass status pill

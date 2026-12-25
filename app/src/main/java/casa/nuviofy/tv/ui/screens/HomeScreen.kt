@@ -1,5 +1,9 @@
 package casa.nuviofy.tv.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.DashboardCustomize
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -38,6 +44,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,24 +58,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import casa.nuviofy.tv.data.AccentColor
+import casa.nuviofy.tv.data.HomeLayout
 import casa.nuviofy.tv.data.MediaCollection
 import casa.nuviofy.tv.data.MediaItem
 import casa.nuviofy.tv.data.MediaType
 import casa.nuviofy.tv.ui.NuviofyUiState
 import casa.nuviofy.tv.ui.components.EditorialCollectionCard
+import casa.nuviofy.tv.ui.components.LayoutSwitcherSheet
 import casa.nuviofy.tv.ui.components.MediaWideCard
 import casa.nuviofy.tv.ui.components.PlasmaLoader
 import casa.nuviofy.tv.ui.components.ScorePill
 import casa.nuviofy.tv.ui.components.SectionHeader
 import casa.nuviofy.tv.ui.components.TechnicalBadge
 import casa.nuviofy.tv.ui.components.TopTenRankCard
-import casa.nuviofy.tv.ui.theme.IceSecondary
+import casa.nuviofy.tv.ui.theme.LiveEmerald
 import casa.nuviofy.tv.ui.theme.ObsidianBg
 import casa.nuviofy.tv.ui.theme.ObsidianOutlineSubtle
 import casa.nuviofy.tv.ui.theme.ObsidianSurface
 import casa.nuviofy.tv.ui.theme.TextPrimary
 import casa.nuviofy.tv.ui.theme.TextSecondary
-import casa.nuviofy.tv.ui.theme.VioletPrimary
 import coil.compose.AsyncImage
 
 @Composable
@@ -75,6 +87,10 @@ fun HomeScreen(
     onToggleSave: (Int) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenCollection: (MediaCollection) -> Unit,
+    onSelectLayout: (HomeLayout) -> Unit,
+    onSelectAccent: (AccentColor) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenAddons: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (state.isLoading || state.catalog.isEmpty()) {
@@ -97,13 +113,211 @@ fun HomeScreen(
         return
     }
 
+    var showLayoutSheet by remember { mutableStateOf(false) }
+    val activeLayout = state.settings.homeLayout
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ObsidianBg)
+    ) {
+        val topSpacer: @Composable () -> Unit = {
+            Spacer(
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .height(66.dp)
+            )
+        }
+
+        AnimatedContent(
+            targetState = activeLayout,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "home_layout_switch"
+        ) { layout ->
+            when (layout) {
+                HomeLayout.CINEMATIC -> CinematicHomeLayout(
+                    state = state,
+                    onOpenDetail = onOpenDetail,
+                    onToggleSave = onToggleSave,
+                    onOpenCollection = onOpenCollection
+                )
+                HomeLayout.EDITORIAL -> EditorialHomeLayout(
+                    state = state,
+                    onOpenDetail = onOpenDetail,
+                    onToggleSave = onToggleSave,
+                    onOpenCollection = onOpenCollection,
+                    topBarSpacer = topSpacer
+                )
+                HomeLayout.POSTER_GRID -> PosterGridHomeLayout(
+                    state = state,
+                    onOpenDetail = onOpenDetail,
+                    onToggleSave = onToggleSave,
+                    topBarSpacer = topSpacer
+                )
+                HomeLayout.COMPACT_FEED -> CompactFeedHomeLayout(
+                    state = state,
+                    onOpenDetail = onOpenDetail,
+                    onToggleSave = onToggleSave,
+                    onOpenCollection = onOpenCollection,
+                    topBarSpacer = topSpacer
+                )
+                HomeLayout.TV_SHOWCASE -> TvShowcaseHomeLayout(
+                    state = state,
+                    onOpenDetail = onOpenDetail,
+                    onToggleSave = onToggleSave,
+                    onOpenCollection = onOpenCollection,
+                    topBarSpacer = topSpacer
+                )
+            }
+        }
+
+        // Persistent floating top bar with Brand + Layout Switcher + Search
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenSettings)
+                    .testTag("home_brand_badge"),
+                shape = CircleShape,
+                color = ObsidianSurface.copy(alpha = 0.78f),
+                border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (state.nuvioSession?.isSignedIn == true) {
+                                    LiveEmerald
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
+                            )
+                    )
+                    Text(
+                        text = "NUVIOFY",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = TextPrimary
+                    )
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .clip(CircleShape)
+                        .clickable { showLayoutSheet = true }
+                        .testTag("home_layout_switcher_button"),
+                    shape = CircleShape,
+                    color = ObsidianSurface.copy(alpha = 0.82f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DashboardCustomize,
+                            contentDescription = "Change layout or accent",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = activeLayout.title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextPrimary
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = ObsidianSurface.copy(alpha = 0.78f),
+                    border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
+                ) {
+                    IconButton(
+                        onClick = onOpenAddons,
+                        modifier = Modifier.testTag("home_addons_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Extension,
+                            contentDescription = "Stremio Add-ons",
+                            tint = if (state.installedAddons.isNotEmpty()) MaterialTheme.colorScheme.primary else TextPrimary,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = ObsidianSurface.copy(alpha = 0.78f),
+                    border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
+                ) {
+                    IconButton(
+                        onClick = onOpenSearch,
+                        modifier = Modifier.testTag("home_search_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = "Search catalog",
+                            tint = TextPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showLayoutSheet) {
+        LayoutSwitcherSheet(
+            currentLayout = activeLayout,
+            currentAccent = state.settings.accentColor,
+            onSelectLayout = onSelectLayout,
+            onSelectAccent = onSelectAccent,
+            onDismiss = { showLayoutSheet = false }
+        )
+    }
+}
+
+/**
+ * LAYOUT 1: CINEMATIC (Default)
+ */
+@Composable
+private fun CinematicHomeLayout(
+    state: NuviofyUiState,
+    onOpenDetail: (Int) -> Unit,
+    onToggleSave: (Int) -> Unit,
+    onOpenCollection: (MediaCollection) -> Unit
+) {
     val heroItems = state.heroItems
     val pagerState = rememberPagerState(pageCount = { heroItems.size })
 
     LazyColumn(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(ObsidianBg),
+            .background(ObsidianBg)
+            .testTag("layout_cinematic_root"),
         contentPadding = PaddingValues(bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(26.dp)
     ) {
@@ -127,62 +341,6 @@ fun HomeScreen(
                     )
                 }
 
-                // Floating top brand bar + search icon
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = ObsidianSurface.copy(alpha = 0.68f),
-                        border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(9.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(listOf(VioletPrimary, IceSecondary))
-                                    )
-                            )
-                            Text(
-                                text = "NUVIOFY",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                color = TextPrimary
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = ObsidianSurface.copy(alpha = 0.68f),
-                        border = BorderStroke(0.75.dp, ObsidianOutlineSubtle)
-                    ) {
-                        IconButton(
-                            onClick = onOpenSearch,
-                            modifier = Modifier.testTag("home_search_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Search,
-                                contentDescription = "Search catalog",
-                                tint = TextPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                }
-
                 // Pager dots
                 Row(
                     modifier = Modifier
@@ -199,7 +357,7 @@ fun HomeScreen(
                                 .width(if (active) 22.dp else 6.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (active) VioletPrimary else Color.White.copy(alpha = 0.35f)
+                                    if (active) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.35f)
                                 )
                         )
                     }
@@ -254,7 +412,7 @@ fun HomeScreen(
             }
         }
 
-        // Curated Collections (Cinematic Hero Banners from repo)
+        // Curated Collections
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeader(
@@ -395,7 +553,7 @@ private fun HeroSlide(
                     onClick = onOpenDetail,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = VioletPrimary,
+                        containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = ObsidianBg
                     ),
                     modifier = Modifier.testTag("hero_play_button_${item.id}")

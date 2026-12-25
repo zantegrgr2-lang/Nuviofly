@@ -96,6 +96,9 @@ fun PlasmaLoader(
         label = "plasma_pulse"
     )
 
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val secondaryColor = MaterialTheme.colorScheme.secondary
+
     Canvas(modifier = modifier.size(size)) {
         val c = Offset(this.size.width / 2f, this.size.height / 2f)
         val r = this.size.minDimension / 2f
@@ -103,7 +106,7 @@ fun PlasmaLoader(
         // Soft ambient glow
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(VioletPrimary.copy(alpha = 0.28f), IceSecondary.copy(alpha = 0.12f), Color.Transparent),
+                colors = listOf(primaryColor.copy(alpha = 0.28f), secondaryColor.copy(alpha = 0.12f), Color.Transparent),
                 center = c,
                 radius = r * pulse
             ),
@@ -113,7 +116,7 @@ fun PlasmaLoader(
 
         // Outer plasma arc
         drawArc(
-            brush = Brush.sweepGradient(listOf(VioletPrimary, IceSecondary, Color.Transparent, VioletPrimary)),
+            brush = Brush.sweepGradient(listOf(primaryColor, secondaryColor, Color.Transparent, primaryColor)),
             startAngle = angle,
             sweepAngle = 210f,
             useCenter = false,
@@ -124,7 +127,7 @@ fun PlasmaLoader(
         val innerInset = r * 0.22f
         val innerRadius = r - innerInset
         drawArc(
-            brush = Brush.sweepGradient(listOf(IceSecondary, Color.Transparent, VioletPrimary.copy(alpha = 0.9f), IceSecondary)),
+            brush = Brush.sweepGradient(listOf(secondaryColor, Color.Transparent, primaryColor.copy(alpha = 0.9f), secondaryColor)),
             startAngle = -angle * 1.4f,
             sweepAngle = 155f,
             useCenter = false,
@@ -150,9 +153,9 @@ fun ScorePill(
     onClick: (() -> Unit)? = null
 ) {
     val tint = when {
-        score >= 80 -> IceSecondary
+        score >= 80 -> MaterialTheme.colorScheme.secondary
         score >= 68 -> CinemaGold
-        else -> VioletPrimary
+        else -> MaterialTheme.colorScheme.primary
     }
     val clickMod = if (onClick != null) modifier.clickable(onClick = onClick) else modifier
     Surface(
@@ -289,7 +292,7 @@ fun MediaWideCard(
                             .align(Alignment.TopEnd)
                             .padding(8.dp),
                         shape = CircleShape,
-                        color = VioletPrimary.copy(alpha = 0.9f)
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Bookmark,
@@ -314,7 +317,12 @@ fun MediaWideCard(
                                 .fillMaxWidth(progress.fraction.coerceIn(0.05f, 1f))
                                 .height(3.dp)
                                 .background(
-                                    Brush.horizontalGradient(listOf(VioletPrimary, IceSecondary))
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.primary,
+                                            MaterialTheme.colorScheme.secondary
+                                        )
+                                    )
                                 )
                         )
                     }
@@ -362,7 +370,7 @@ fun TopTenRankCard(
             fontWeight = FontWeight.ExtraBold,
             fontSize = 96.sp,
             lineHeight = 96.sp,
-            color = if (rank <= 3) VioletPrimary.copy(alpha = 0.42f) else TextMuted.copy(alpha = 0.28f),
+            color = if (rank <= 3) MaterialTheme.colorScheme.primary.copy(alpha = 0.48f) else TextMuted.copy(alpha = 0.28f),
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .offset(x = (-4).dp, y = 10.dp)
@@ -462,7 +470,7 @@ fun EditorialCollectionCard(
                 Text(
                     text = "COLLECTION",
                     style = MaterialTheme.typography.labelSmall,
-                    color = IceSecondary
+                    color = MaterialTheme.colorScheme.secondary
                 )
                 Text(
                     text = collection.title,
