@@ -328,6 +328,7 @@ class NuviofyViewModel(
                 )
             }
             val deadlineMs = System.currentTimeMillis() + (pairing.expiresInSec * 1000L)
+            var consecutiveErrors = 0
             while (isActive && System.currentTimeMillis() < deadlineMs) {
                 delay(3000L)
                 val pollRes = nuvioAuthClient.pollTvPairing(serverUrl, apiKey, pairing.deviceCode)
@@ -345,15 +346,26 @@ class NuviofyViewModel(
                     }
                     return@launch
                 }
-                pollRes.exceptionOrNull()?.let { err ->
-                    _uiState.update {
-                        it.copy(
-                            nuvioAuthStatus = NuvioAuthStatus.Error(err.message ?: "Pairing stopped"),
-                            tvPairingSession = null,
-                            isPollingTvPairing = false
-                        )
+                val err = pollRes.exceptionOrNull()
+                if (err != null) {
+                    consecutiveErrors += 1
+                    val msg = err.message.orEmpty()
+                    val isTerminal = msg.contains("HTTP 400") || msg.contains("HTTP 401") ||
+                        msg.contains("HTTP 403") || msg.contains("HTTP 404") ||
+                        msg.contains("expired", ignoreCase = true) ||
+                        msg.contains("unauthorized", ignoreCase = true)
+                    if (isTerminal || consecutiveErrors >= 3) {
+                        _uiState.update {
+                            it.copy(
+                                nuvioAuthStatus = NuvioAuthStatus.Error(msg.ifBlank { "Pairing stopped" }),
+                                tvPairingSession = null,
+                                isPollingTvPairing = false
+                            )
+                        }
+                        return@launch
                     }
-                    return@launch
+                } else {
+                    consecutiveErrors = 0
                 }
             }
             _uiState.update {

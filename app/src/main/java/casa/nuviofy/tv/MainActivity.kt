@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
@@ -84,6 +86,7 @@ import casa.nuviofy.tv.ui.screens.SettingsScreen
 import casa.nuviofy.tv.ui.screens.StremioMetaSheet
 import casa.nuviofy.tv.ui.theme.AppStrings
 import casa.nuviofy.tv.ui.theme.IceSecondary
+import casa.nuviofy.tv.ui.theme.LiveEmerald
 import casa.nuviofy.tv.ui.theme.LocalAppStrings
 import casa.nuviofy.tv.ui.theme.NuviofyTheme
 import casa.nuviofy.tv.ui.theme.ObsidianBg
@@ -259,11 +262,36 @@ private fun NuviofyRoot(
                             modifier = Modifier.testTag(dest.testTag)
                         )
                     }
+                    Spacer(Modifier.weight(1f))
+                    val signedIn = state.nuvioSession?.isSignedIn == true
+                    val accountLabel = if (signedIn) {
+                        str.nuvioAccountManage
+                    } else if (str.isGreek) {
+                        "Σύνδεση"
+                    } else {
+                        "Sign In"
+                    }
+                    NavigationRailItem(
+                        selected = false,
+                        onClick = { navController.navigate(NuvioLoginRoute) },
+                        icon = {
+                            Icon(
+                                imageVector = if (signedIn) Icons.Filled.AccountCircle else Icons.Outlined.AccountCircle,
+                                contentDescription = str.nuvioSignInButton,
+                                tint = if (signedIn) LiveEmerald else TextMuted
+                            )
+                        },
+                        label = { Text(accountLabel, maxLines = 1) },
+                        colors = NavigationRailItemDefaults.colors(
+                            unselectedIconColor = TextMuted,
+                            unselectedTextColor = if (signedIn) LiveEmerald else TextMuted
+                        ),
+                        modifier = Modifier.testTag("nav_rail_nuvio_login")
+                    )
                     if (state.settings.showOnScreenClock) {
-                        Spacer(Modifier.weight(1f))
                         OnScreenClockPill(
                             compact = true,
-                            modifier = Modifier.padding(bottom = 14.dp)
+                            modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
                         )
                     }
                 }

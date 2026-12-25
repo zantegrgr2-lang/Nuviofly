@@ -5,7 +5,10 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.URLEncoder
+import java.net.UnknownHostException
 
 class NuvioAuthClient {
 
@@ -49,7 +52,7 @@ class NuvioAuthClient {
                 throw IllegalStateException(extractErrorMessage(code, body, "Sign-in failed"))
             }
             parseAuthResponse(body = body, serverUrl = base, apiKey = apiKey.trim(), fallbackEmail = cleanEmail)
-        }
+        }.recoverCatching { throw mapNetworkError(it) }
     }
 
     suspend fun signUpWithPassword(
@@ -90,14 +93,14 @@ class NuvioAuthClient {
                 throw IllegalStateException(extractErrorMessage(code, body, "Account creation failed"))
             }
             val root = JSONObject(body)
-            val token = root.optString("access_token")
+            val token = extractAccessToken(root)
             if (token.isBlank()) {
                 throw IllegalStateException(
                     "Account created! Check $cleanEmail to verify your address, then sign in."
                 )
             }
             parseAuthResponse(body = body, serverUrl = base, apiKey = apiKey.trim(), fallbackEmail = cleanEmail)
-        }
+        }.recoverCatching { throw mapNetworkError(it) }
     }
 
     suspend fun signInWithToken(
@@ -141,7 +144,7 @@ class NuvioAuthClient {
                 expiresAtMs = System.currentTimeMillis() + 3600_000L,
                 signedInAtMs = System.currentTimeMillis()
             )
-        }
+        }.recoverCatching { throw mapNetworkError(it) }
     }
 
     suspend fun refreshSession(session: NuvioSession): Result<NuvioSession> = withContext(Dispatchers.IO) {
@@ -168,7 +171,7 @@ class NuvioAuthClient {
                 apiKey = session.apiKey,
                 fallbackEmail = session.email
             )
-        }
+        }.recoverCatching { throw mapNetworkError(it) }
     }
 
     suspend fun startTvPairing(
@@ -177,36 +180,47 @@ class NuvioAuthClient {
     ): Result<NuvioTvPairingSession> = withContext(Dispatchers.IO) {
         runCatching {
             val base = normalizeServerUrl(serverUrl)
+            val cleanKey = apiKey.trim()
+            val edgeBearer = cleanKey.takeIf { it.startsWith("eyJ") }
             val (code, body) = executeJsonRequest(
                 url = "$base/functions/v1/tv-login-start",
                 method = "POST",
-                body = JSONObject().apply { put("client", "android") }.toString(),
-                apiKey = apiKey
+                body = JSONObject().apply { put("client", "android_tv") }.toString(),
+                apiKey = cleanKey,
+                bearerToken = edgeBearer
             )
             if (code !in 200..299) {
                 throw IllegalStateException(
                     extractErrorMessage(
                         code = code,
                         body = body,
-                        fallback = "TV pairing endpoint returned HTTP $code. Open nuvio.tv/tv-login or sign in with Email/Token."
+                        fallback = "TV pairing endpoint returned HTTP $code. Check Server URL & Publishable API Key, or sign in with Email/Token."
                     )
                 )
             }
             val json = JSONObject(body)
             val userCode = json.optString("user_code").ifBlank { json.optString("code") }
             val deviceCode = json.optString("device_code").ifBlank { userCode }
-            val verifyUrl = json.optString("verification_uri").ifBlank {
-                json.optString("url").ifBlank { NUVIO_TV_LINK_WEB_URL }
+            require(userCode.isNotBlank()) { "Nuvio server did not return a pairing code" }
+            val rawVerifyUrl = json.optString("verification_uri_complete").ifBlank {
+                json.optString("verification_uri").ifBlank {
+                    json.optString("url").ifBlank { NUVIO_TV_LINK_WEB_URL }
+                }
+            }
+            val verifyUrl = if (rawVerifyUrl.contains("code=", ignoreCase = true)) {
+                rawVerifyUrl
+            } else {
+                val sep = if (rawVerifyUrl.contains("?")) "&" else "?"
+                "$rawVerifyUrl${sep}code=${URLEncoder.encode(userCode, "UTF-8")}"
             }
             val expires = json.optInt("expires_in", 300).coerceIn(30, 1800)
-            require(userCode.isNotBlank()) { "Nuvio server did not return a pairing code" }
             NuvioTvPairingSession(
                 code = userCode,
                 verifyUrl = verifyUrl,
                 deviceCode = deviceCode,
                 expiresInSec = expires
             )
-        }
+        }.recoverCatching { throw mapNetworkError(it) }
     }
 
     suspend fun pollTvPairing(
@@ -216,28 +230,34 @@ class NuvioAuthClient {
     ): Result<NuvioSession?> = withContext(Dispatchers.IO) {
         runCatching {
             val base = normalizeServerUrl(serverUrl)
+            val cleanKey = apiKey.trim()
+            val edgeBearer = cleanKey.takeIf { it.startsWith("eyJ") }
             val payload = JSONObject().apply {
                 put("device_code", deviceCode)
+                put("code", deviceCode)
             }
             val (code, body) = executeJsonRequest(
                 url = "$base/functions/v1/tv-login-poll",
                 method = "POST",
                 body = payload.toString(),
-                apiKey = apiKey
+                apiKey = cleanKey,
+                bearerToken = edgeBearer
             )
             if (code == 202 || code == 428) return@runCatching null
             if (code !in 200..299) {
                 val lower = body.lowercase()
-                if (lower.contains("pending") || lower.contains("waiting")) return@runCatching null
+                if (lower.contains("pending") || lower.contains("waiting") || lower.contains("authorization_pending")) {
+                    return@runCatching null
+                }
                 throw IllegalStateException(extractErrorMessage(code, body, "TV pairing poll failed"))
             }
             val root = JSONObject(body)
             val status = root.optString("status").lowercase()
             if (status == "pending" || status == "waiting") return@runCatching null
-            val token = root.optString("access_token")
+            val token = extractAccessToken(root)
             if (token.isBlank()) return@runCatching null
-            parseAuthResponse(body = body, serverUrl = base, apiKey = apiKey.trim(), fallbackEmail = "")
-        }
+            parseAuthResponse(body = body, serverUrl = base, apiKey = cleanKey, fallbackEmail = "")
+        }.recoverCatching { throw mapNetworkError(it) }
     }
 
     suspend fun signOut(session: NuvioSession): Result<Unit> = withContext(Dispatchers.IO) {
@@ -255,6 +275,13 @@ class NuvioAuthClient {
         }
     }
 
+    private fun extractAccessToken(root: JSONObject): String {
+        val direct = root.optString("access_token").ifBlank { root.optString("token") }
+        if (direct.isNotBlank()) return direct
+        val nested = root.optJSONObject("session") ?: return ""
+        return nested.optString("access_token").ifBlank { nested.optString("token") }
+    }
+
     private fun parseAuthResponse(
         body: String,
         serverUrl: String,
@@ -262,11 +289,12 @@ class NuvioAuthClient {
         fallbackEmail: String
     ): NuvioSession {
         val root = JSONObject(body)
-        val accessToken = root.optString("access_token")
+        val sessionObj = root.optJSONObject("session") ?: root
+        val accessToken = extractAccessToken(root)
         require(accessToken.isNotBlank()) { "Nuvio server response did not include an access token" }
-        val refreshToken = root.optString("refresh_token")
-        val expiresIn = root.optLong("expires_in", 3600L).coerceAtLeast(60L)
-        val userObj = root.optJSONObject("user")
+        val refreshToken = sessionObj.optString("refresh_token").ifBlank { root.optString("refresh_token") }
+        val expiresIn = sessionObj.optLong("expires_in", root.optLong("expires_in", 3600L)).coerceAtLeast(60L)
+        val userObj = root.optJSONObject("user") ?: sessionObj.optJSONObject("user")
         val userId = userObj?.optString("id").orEmpty()
         val email = userObj?.optString("email")?.takeIf { it.isNotBlank() } ?: fallbackEmail
         val meta = userObj?.optJSONObject("user_metadata")
@@ -315,6 +343,12 @@ class NuvioAuthClient {
         }
     }
 
+    private fun mapNetworkError(err: Throwable): Throwable = when (err) {
+        is UnknownHostException -> IllegalStateException("Cannot reach Nuvio server — check your internet connection and Server URL.")
+        is SocketTimeoutException -> IllegalStateException("Connection to Nuvio server timed out — please try again.")
+        else -> err
+    }
+
     private fun executeJsonRequest(
         url: String,
         method: String,
@@ -327,7 +361,7 @@ class NuvioAuthClient {
             connectTimeout = 10_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "Nuviofy/2.1.5 (Android)")
+            setRequestProperty("User-Agent", "Nuviofy/2.1.5 (Android TV)")
             if (apiKey.isNotBlank()) {
                 setRequestProperty("apikey", apiKey.trim())
             }
