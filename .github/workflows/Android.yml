@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - main
+      - master
     tags:
       - "v*"
-
   pull_request:
     branches:
       - main
+      - master
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -26,37 +28,36 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: "17"
           cache: gradle
 
-      - name: Grant Permission
-        run: chmod +x gradlew
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Resolve Version
-        id: version
+      - name: Prepare Keystore & Gradle Wrapper
         run: |
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
-            echo "VERSION_NAME=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV
-          else
-            echo "VERSION_NAME=1.0.${{ github.run_number }}" >> $GITHUB_ENV
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
           fi
+          chmod +x gradlew
 
-      - name: Build Debug APK
-        run: |
-          ./gradlew clean assembleDebug \
-          -PversionCode=${{ github.run_number }} \
-          -PversionName=$VERSION_NAME
+      - name: Build Debug & Release APKs
+        run: ./gradlew assembleDebug assembleRelease --no-daemon
 
-      - name: Upload Workflow Artifact
+      - name: Upload Android TV APKs
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-${{ env.VERSION_NAME }}
-          path: app/build/outputs/apk/debug/*.apk
+          name: nuviofy-android-tv-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
 
-      
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: app/build/outputs/apk/debug/*.apk
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
