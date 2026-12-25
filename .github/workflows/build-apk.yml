@@ -32,34 +32,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Prepare debug keystore
+      - name: Build & verify Debug & Release APKs
         run: |
-          if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
-
-      - name: Build Debug & Release APKs
-        run: ./gradlew assembleDebug assembleRelease --no-daemon
-
-      - name: Rename APKs for download
-        run: |
-          mkdir -p dist-apks
-          cp app/build/outputs/apk/debug/*.apk dist-apks/Nuviofy-debug.apk
-          cp app/build/outputs/apk/release/*.apk dist-apks/Nuviofy-release.apk
-          ls -lh dist-apks
+          chmod +x tools/build-apk.sh
+          ./tools/build-apk.sh all
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
