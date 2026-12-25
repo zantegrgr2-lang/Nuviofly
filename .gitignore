@@ -96,3 +96,11 @@ evidencias-*/
 .evidencias/
 android/.kotlin/
 *-debug.log
+
+# Android build outputs (debug.keystore.base64 remains tracked)
+.gradle/
+.kotlin/
+.build-outputs/
+app/build/
+debug.keystore
+dist-apks/
